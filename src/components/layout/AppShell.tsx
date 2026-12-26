@@ -22,6 +22,7 @@ import {
   Menu,
   X,
   Camera,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppRoute, Language } from '../../types';
@@ -55,6 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: 'Discover',
       items: [
         { id: 'home', label: t.nav.home, icon: <Home size={18} /> },
+        { id: 'cook-with-ingredients', label: 'What Can I Cook?', icon: <UtensilsCrossed size={18} /> },
         { id: 'recipes', label: 'Discover', icon: <BookOpen size={18} /> },
         { id: 'ai-hub', label: 'AI Kitchen', icon: <Sparkles size={18} /> },
         { id: 'scanner', label: t.nav.scanner, icon: <Camera size={18} /> },

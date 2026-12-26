@@ -49,24 +49,24 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.1.0.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.2.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KitchenAI-APK
-          path: KitchenAI-v1.1.0.apk
+          path: KitchenAI-v1.2.0.apk
 
       - name: Publish Release APK (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: KitchenAI-v1.1.0.apk
+          files: KitchenAI-v1.2.0.apk
           generate_release_notes: true
-          name: Kitchen AI v1.1.0
+          name: Kitchen AI v1.2.0
           body: |
-            ## Kitchen AI v1.1.0 — Android APK
-            Download **KitchenAI-v1.1.0.apk** below and install it on your Android device (Android 6.0+).
+            ## Kitchen AI v1.2.0 — Android APK
+            Download **KitchenAI-v1.2.0.apk** below and install it on your Android device (Android 6.0+).
             - Forest-green & warm cream commercial-grade UI (Light & Dark Mode)
             - Multilingual: English, Hindi (हिन्दी), Assamese (অসমীয়া)
             - 11 studio-photographed curated recipes, offline-friendly pantry, meal planner, shopping lists & Smart Cooking Mode

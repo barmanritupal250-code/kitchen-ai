@@ -149,6 +149,14 @@ export function RecipeDetailView() {
             <Button size="lg" className="flex-1" onClick={() => navigate('cooking', { recipeId: selectedRecipe.id })}>
               <ChefHat size={18} /> Start Smart Cooking
             </Button>
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(selectedRecipe.title + ' recipe')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-rose-700"
+            >
+              Watch Video
+            </a>
             <Button
               variant="secondary"
               onClick={() =>

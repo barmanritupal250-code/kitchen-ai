@@ -6,6 +6,7 @@ import {
   MessageSquareText,
   ShoppingCart,
   Sparkles,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../ui/Shared';
@@ -14,6 +15,14 @@ export function AiKitchenHubView() {
   const { navigate, apiHealth, kitchenItems, expiringItems } = useApp();
 
   const tools = [
+    {
+      id: 'cook-with-ingredients' as const,
+      title: 'What Can I Cook? + Videos',
+      desc: 'Select ingredients at home to see every dish you can cook and watch step-by-step videos in Hindi, English, or Assamese.',
+      icon: <UtensilsCrossed size={24} />,
+      color: 'from-rose-600 to-rose-800 text-white sm:col-span-2',
+      badge: 'New · Video Search',
+    },
     {
       id: 'scanner' as const,
       title: 'AI Food Scanner',

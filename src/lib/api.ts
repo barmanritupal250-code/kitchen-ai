@@ -23,6 +23,7 @@ export interface HealthStatus {
   status: string;
   aiConfigured: boolean;
   provider: string | null;
+  youtubeConfigured?: boolean;
   supabaseAuthConfigured: boolean;
 }
 
@@ -181,6 +182,56 @@ export async function sendAssistantChatApi(params: {
         code: 'BACKEND_UNREACHABLE',
         message:
           'Unable to reach the Kitchen AI backend API. Configure GEMINI_API_KEY (or OPENAI_API_KEY) on the server to enable live AI chat.',
+      },
+    };
+  }
+}
+
+export interface CookingVideoItem {
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+  embedUrl: string;
+  watchUrl: string;
+}
+
+export function buildYouTubeSearchUrl(query: string, lang: Language = 'en'): string {
+  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+  const cleaned = query.trim();
+  const full = cleaned.toLowerCase().includes('recipe') ? cleaned : `${cleaned} ${suffix}`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(full)}`;
+}
+
+export async function searchCookingVideosApi(
+  query: string,
+  lang: Language = 'en',
+): Promise<{ videos?: CookingVideoItem[]; youtubeSearchUrl: string; error?: ApiError }> {
+  const youtubeSearchUrl = buildYouTubeSearchUrl(query, lang);
+  try {
+    const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+    const fullQuery = query.toLowerCase().includes('recipe') ? query : `${query} ${suffix}`;
+    const res = await fetch(
+      `${API_BASE}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
+    );
+    const json = await res.json();
+    if (!res.ok) {
+      return {
+        youtubeSearchUrl: json.youtubeSearchUrl || youtubeSearchUrl,
+        error: {
+          code: json.error || 'VIDEO_SEARCH_UNAVAILABLE',
+          message: json.message || 'Embedded video search is not configured yet.',
+        },
+      };
+    }
+    return { videos: Array.isArray(json.videos) ? json.videos : [], youtubeSearchUrl };
+  } catch {
+    return {
+      youtubeSearchUrl,
+      error: {
+        code: 'BACKEND_UNREACHABLE',
+        message: 'Connect the Kitchen AI server with YOUTUBE_API_KEY for embedded playback, or open YouTube directly.',
       },
     };
   }

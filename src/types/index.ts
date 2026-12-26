@@ -17,6 +17,7 @@ export type IngredientCategory =
 
 export type AppRoute =
   | 'home'
+  | 'cook-with-ingredients'
   | 'ai-hub'
   | 'scanner'
   | 'kitchen'

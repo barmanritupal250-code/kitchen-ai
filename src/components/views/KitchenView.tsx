@@ -113,13 +113,10 @@ export function KitchenView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            variant="secondary"
-            onClick={() => {
-              setPendingScanIngredients(kitchenItems.slice(0, 6).map((i) => i.name));
-              navigate('generator');
-            }}
+            variant="saffron"
+            onClick={() => navigate('cook-with-ingredients')}
           >
-            <Sparkles size={16} /> Cook with Pantry
+            <Sparkles size={16} /> Find Dishes &amp; Videos
           </Button>
           <Button onClick={openAdd}>
             <Plus size={16} /> {t.kitchen.addItem}

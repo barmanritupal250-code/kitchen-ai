@@ -230,32 +230,52 @@ export function HomeView() {
         )}
 
         {/* Stacked AI Quick Actions */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+        <div className="grid grid-cols-1 gap-3">
           <button
-            onClick={() => navigate('scanner')}
-            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-forest-700 to-forest-900 p-4 text-left text-cream-50 shadow-soft transition hover:-translate-y-0.5 hover:shadow-elevated"
+            onClick={() => navigate('cook-with-ingredients')}
+            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-forest-700 via-forest-800 to-forest-950 p-4 text-left text-cream-50 shadow-soft ring-1 ring-saffron-400/40 transition hover:-translate-y-0.5 hover:shadow-elevated"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-saffron-400">
-              <Camera size={20} />
+            <div className="flex items-center justify-between">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-saffron-400/20 text-saffron-400">
+                <Sparkles size={20} />
+              </div>
+              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                + Videos
+              </span>
             </div>
             <div className="mt-3">
-              <div className="font-display text-base font-bold">{t.home.scanIngredients}</div>
-              <div className="text-xs text-forest-200">{t.home.scanSubtitle}</div>
+              <div className="font-display text-base font-bold">What’s at Home? Find Dishes</div>
+              <div className="text-xs text-forest-200">Select items → see dishes & cooking videos</div>
             </div>
           </button>
 
-          <button
-            onClick={() => navigate('generator')}
-            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-saffron-400/40 bg-gradient-to-br from-cream-50 to-amber-50 p-4 text-left text-forest-950 shadow-soft transition hover:-translate-y-0.5 hover:shadow-elevated dark:from-[#163426] dark:to-[#10261C] dark:text-cream-50"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-saffron-400/25 text-saffron-600 dark:text-saffron-400">
-              <Sparkles size={20} />
-            </div>
-            <div className="mt-3">
-              <div className="font-display text-base font-bold">{t.home.aiGenerator}</div>
-              <div className="text-xs text-forest-700/75 dark:text-forest-200/80">{t.home.generatorSubtitle}</div>
-            </div>
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => navigate('scanner')}
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white p-3.5 text-left text-forest-950 shadow-soft border border-cream-200 transition hover:-translate-y-0.5 dark:bg-[#10261C] dark:border-forest-800 dark:text-cream-50"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-100 text-forest-700 dark:bg-forest-800 dark:text-saffron-400">
+                <Camera size={18} />
+              </div>
+              <div className="mt-2.5">
+                <div className="font-display text-sm font-bold">{t.home.scanIngredients}</div>
+                <div className="text-[11px] text-forest-600/75 dark:text-forest-300">Camera AI</div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => navigate('generator')}
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-saffron-400/40 bg-gradient-to-br from-cream-50 to-amber-50 p-3.5 text-left text-forest-950 shadow-soft transition hover:-translate-y-0.5 dark:from-[#163426] dark:to-[#10261C] dark:text-cream-50"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-saffron-400/25 text-saffron-600 dark:text-saffron-400">
+                <Sparkles size={18} />
+              </div>
+              <div className="mt-2.5">
+                <div className="font-display text-sm font-bold">AI Chef</div>
+                <div className="text-[11px] text-forest-600/75 dark:text-forest-300">Custom recipes</div>
+              </div>
+            </button>
+          </div>
         </div>
       </div>
 

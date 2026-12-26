@@ -6,6 +6,7 @@
  *
  * Endpoints:
  *   GET  /api/health        -> service & AI provider configuration status
+ *   GET  /api/videos/search -> real cooking video search via YouTube Data API v3
  *   POST /api/ai/scan       -> ingredient recognition via Vision API (Gemini / OpenAI)
  *   POST /api/ai/recipe     -> structured AI recipe generation
  *   POST /api/ai/chat       -> conversational AI cooking assistant
@@ -21,6 +22,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost,capacitor://localhost')
@@ -195,9 +197,70 @@ const server = http.createServer(async (req, res) => {
       service: 'kitchen-ai-api',
       aiConfigured: isAiConfigured(),
       provider: isAiConfigured() ? AI_PROVIDER : null,
+      youtubeConfigured: Boolean(YOUTUBE_API_KEY && !YOUTUBE_API_KEY.startsWith('YOUR_')),
       supabaseAuthConfigured: Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('YOUR_')),
       timestamp: new Date().toISOString(),
     }, origin);
+    return;
+  }
+
+  // Real YouTube cooking video search (optional server-side YOUTUBE_API_KEY)
+  if (req.method === 'GET' && urlPath === '/api/videos/search') {
+    const parsedUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+    const query = (parsedUrl.searchParams.get('q') || '').trim().slice(0, 120);
+    const lang = (parsedUrl.searchParams.get('lang') || 'en').slice(0, 5);
+    if (!query) {
+      sendJson(res, 400, { error: 'MISSING_QUERY', message: 'Provide a recipe or ingredient query (?q=...).' }, origin);
+      return;
+    }
+    if (!YOUTUBE_API_KEY || YOUTUBE_API_KEY.startsWith('YOUR_')) {
+      sendJson(res, 503, {
+        error: 'YOUTUBE_NOT_CONFIGURED',
+        message: 'Set YOUTUBE_API_KEY on the server to enable embedded cooking videos directly inside Kitchen AI.',
+        youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      }, origin);
+      return;
+    }
+    try {
+      const ytUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+      ytUrl.searchParams.set('part', 'snippet');
+      ytUrl.searchParams.set('type', 'video');
+      ytUrl.searchParams.set('maxResults', '8');
+      ytUrl.searchParams.set('videoEmbeddable', 'true');
+      ytUrl.searchParams.set('safeSearch', 'strict');
+      ytUrl.searchParams.set('q', query);
+      if (['en', 'hi', 'as'].includes(lang)) ytUrl.searchParams.set('relevanceLanguage', lang);
+      ytUrl.searchParams.set('key', YOUTUBE_API_KEY);
+      const ytRes = await fetch(ytUrl.toString());
+      if (!ytRes.ok) {
+        throw new Error(`YOUTUBE_HTTP_${ytRes.status}`);
+      }
+      const ytJson = (await ytRes.json()) as {
+        items?: Array<{
+          id?: { videoId?: string };
+          snippet?: { title?: string; channelTitle?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string } }; publishedAt?: string };
+        }>;
+      };
+      const videos = (ytJson.items || [])
+        .filter((it) => it.id?.videoId)
+        .map((it) => ({
+          id: it.id!.videoId!,
+          title: it.snippet?.title || 'Cooking Video',
+          channel: it.snippet?.channelTitle || 'YouTube',
+          thumbnailUrl: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+          publishedAt: it.snippet?.publishedAt || '',
+          embedUrl: `https://www.youtube-nocookie.com/embed/${it.id!.videoId!}`,
+          watchUrl: `https://www.youtube.com/watch?v=${it.id!.videoId!}`,
+        }));
+      sendJson(res, 200, { query, videos }, origin);
+    } catch (err) {
+      console.error('YouTube search error:', err instanceof Error ? err.message : err);
+      sendJson(res, 502, {
+        error: 'YOUTUBE_UPSTREAM_ERROR',
+        message: 'Could not fetch videos from YouTube right now.',
+        youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      }, origin);
+    }
     return;
   }
 
