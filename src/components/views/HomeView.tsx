@@ -35,6 +35,7 @@ export function HomeView() {
     mealPlan,
     globalSearch,
     setGlobalSearch,
+    setPendingScanIngredients,
   } = useApp();
 
   const [mealFilter, setMealFilter] = useState<'All' | 'Breakfast' | 'Lunch' | 'Dinner'>('All');
@@ -131,6 +132,46 @@ export function HomeView() {
           />
         </form>
       </div>
+
+      {/* FRONT-AND-CENTER: Ghar Ki Cheezon Se Khana + Cooking Videos */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-forest-800 via-forest-700 to-forest-950 p-5 text-cream-50 shadow-elevated ring-1 ring-saffron-400/40 sm:p-6">
+        <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_85%_20%,rgba(233,196,106,0.22),transparent_65%)]" />
+        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-1.5 max-w-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              ★ Ghar Se Khana + Videos
+            </div>
+            <h2 className="font-display text-xl font-bold leading-snug sm:text-2xl">
+              Ghar par jo cheezein hain select karein — Dekho kya kya ban sakta hai!
+            </h2>
+            <p className="text-xs text-forest-100/90">
+              Select ingredients available at home → Kitchen AI shows every dish &amp; cooking videos in Hindi, English &amp; Assamese.
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {['Potato', 'Onion', 'Tomato', 'Egg', 'Paneer', 'Chicken Breast', 'Rohu Fish', 'Basmati Rice'].map((chip) => (
+                <button
+                  key={chip}
+                  onClick={() => {
+                    setPendingScanIngredients([chip]);
+                    navigate('cook-with-ingredients');
+                  }}
+                  className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-cream-50 backdrop-blur-sm transition hover:bg-saffron-400 hover:text-forest-950"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Button
+            variant="saffron"
+            size="lg"
+            className="shrink-0 shadow-elevated"
+            onClick={() => navigate('cook-with-ingredients')}
+          >
+            Select Ingredients &amp; Videos <ArrowRight size={17} />
+          </Button>
+        </div>
+      </section>
 
       {/* Alert Banners (Expiry & Shopping) */}
       <div className="grid gap-3 sm:grid-cols-2">

@@ -334,13 +334,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => navigate('recipes')}
           />
           <button
-            onClick={() => navigate('ai-hub')}
-            aria-label="AI Kitchen"
-            className={`relative -mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-forest-600 to-forest-800 text-cream-50 shadow-elevated ring-4 ring-white transition active:scale-95 dark:ring-[#0D2118] ${
-              ['ai-hub', 'scanner', 'generator', 'assistant'].includes(route) ? 'ring-saffron-400/70' : ''
-            }`}
+            onClick={() => navigate('cook-with-ingredients')}
+            aria-label="What Can I Cook & Videos"
+            className={`relative -mt-6 flex flex-col items-center justify-center gap-0.5 transition active:scale-95`}
           >
-            <Sparkles size={22} />
+            <span
+              className={`flex h-13 w-13 h-[52px] w-[52px] items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-forest-800 text-cream-50 shadow-elevated ring-4 ring-white dark:ring-[#0D2118] ${
+                route === 'cook-with-ingredients' ? 'ring-saffron-400' : ''
+              }`}
+            >
+              <UtensilsCrossed size={21} />
+            </span>
+            <span className="text-[9px] font-bold text-forest-800 dark:text-saffron-400 leading-none">
+              Cook+Video
+            </span>
           </button>
           <MobileNavBtn
             icon={<Package size={20} />}

@@ -83,14 +83,23 @@ export function CookWithIngredientsView() {
     addMissingIngredientsToList,
     addCustomRecipe,
     notify,
+    pendingScanIngredients,
+    setPendingScanIngredients,
   } = useApp();
 
   const [selected, setSelected] = useState<string[]>(() =>
-    kitchenItems.slice(0, 5).map((i) => i.name),
+    pendingScanIngredients.length ? pendingScanIngredients : kitchenItems.slice(0, 5).map((i) => i.name),
   );
   const [customInput, setCustomInput] = useState('');
   const [dietFilter, setDietFilter] = useState<'All' | 'Vegetarian' | 'Non-Vegetarian' | 'Vegan' | 'Quick'>('All');
   const [videoLang, setVideoLang] = useState<Language>(language);
+
+  React.useEffect(() => {
+    if (pendingScanIngredients.length) {
+      setSelected((prev) => Array.from(new Set([...pendingScanIngredients, ...prev])));
+      setPendingScanIngredients([]);
+    }
+  }, [pendingScanIngredients, setPendingScanIngredients]);
 
   // Embedded YouTube video search state
   const [videoLoading, setVideoLoading] = useState(false);
@@ -411,18 +420,18 @@ export function CookWithIngredientsView() {
         />
       ) : (
         <>
-          {/* Live Video Search Results / Embedded Player */}
-          {(activeVideoQuery || matchingCombos.length > 0) && (
+          {/* Live Video Search Results / Always-Visible Cooking Videos Section */}
+          {selected.length > 0 && (
             <section className="kitchen-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-xl font-bold flex items-center gap-2 text-forest-950 dark:text-cream-50">
                     <Play size={18} className="fill-rose-600 text-rose-600" />
-                    Cooking Videos {activeVideoQuery ? `for "${activeVideoQuery}"` : 'for Your Ingredients'}
+                    Cooking Videos {activeVideoQuery ? `for "${activeVideoQuery}"` : `for ${selected.slice(0, 3).join(', ')}`}
                   </h2>
                   <p className="text-xs text-forest-600/80 dark:text-forest-300">
-                    Search results open in{' '}
-                    {videoLang === 'hi' ? 'Hindi' : videoLang === 'as' ? 'Assamese' : 'English'} on YouTube or play right here when server API is configured.
+                    Tap any card to watch real step-by-step recipe videos in{' '}
+                    <strong>{videoLang === 'hi' ? 'Hindi' : videoLang === 'as' ? 'Assamese' : 'English'}</strong> on YouTube!
                   </p>
                 </div>
                 <a
