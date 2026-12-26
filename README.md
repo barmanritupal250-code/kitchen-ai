@@ -111,8 +111,22 @@ GitHub Actions automatically builds and uploads the APK on every push to `main`,
 
 ---
 
+## Testing Report (v1.1.0 Live Browser QA)
+
+- **Build**: `tsc -b && vite build` passed with zero errors (1,676 modules).
+- **Splash → Welcome → Auth**: Verified logo, hero image, honest Supabase config banner, Login (Show/Hide, Remember Me, Forgot Password), Sign Up (Mobile, Terms checkbox), and accessible `htmlFor`/`id` bindings.
+- **Home & Navigation**: Verified personalized greeting, expiry & shopping alerts, featured dish, mood filters, weekly strip, desktop sidebar, and 5-tab mobile bottom nav (Home · Discover · AI Kitchen · My Kitchen · Profile).
+- **Discover & Recipe Detail**: Verified Trending/Popular/Indian/Assamese/Vegan/Quick Meals pills (`sm:flex-wrap` prevents clipping), search history & filtering, serving scaler (`600 g` → `750 g`), estimated nutrition, and allergens.
+- **Smart Cooking Mode**: Verified step-by-step view, multi-timers, Voice TTS & Wake Lock toggles, Ingredients drawer, and footer spacing.
+- **My Kitchen, Shopping & Nutrition**: Verified `Seafood` category (`Rohu Fish`), singular/plural expiry badges (`1 day left`), Shopping History trip archiving, and Nutrition Center weekly macro chart.
+- **Settings, Language & Theme**: Verified all 19 split-pane settings sub-pages, Dark Mode switch, and Hindi/Assamese/English switching.
+- **Security & Admin**: Verified Admin Dashboard blocks unauthenticated/non-admin users and explains `profiles.role = 'admin'` setup. Zero uncaught JS exceptions.
+
+---
+
 ## Deployment
 
-- **Frontend (Web)**: Deploy `dist/` to Vercel, Netlify, Cloudflare Pages, or Firebase Hosting.
+- **Frontend (Web + PWA)**: Deploy `dist/` to Vercel, Netlify, Cloudflare Pages, or Firebase Hosting. Includes `public/sw.js` Service Worker and `public/offline.html` fallback.
 - **Backend (`server/index.ts`)**: Deploy as a Node 22 service on Cloud Run, Railway, Render, or Fly.io with `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `CORS_ORIGINS` configured.
-- **Android**: Download the release APK from GitHub Releases or run `npm run android:build`.
+- **Android APK**: Download the latest release APK from GitHub Releases or run `npm run android:build`.
+

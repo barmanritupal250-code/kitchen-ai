@@ -110,6 +110,13 @@ interface AppContextValue {
   updateShoppingItem: (id: string, patch: Partial<ShoppingListItem>) => void;
   removeShoppingItem: (id: string) => void;
   addMissingIngredientsToList: (recipe: Recipe, servingsScale?: number) => number;
+  shoppingHistory: import('../types').ShoppingHistoryEntry[];
+  completeShoppingTrip: () => void;
+
+  // Search History
+  searchHistory: string[];
+  addSearchHistory: (q: string) => void;
+  clearSearchHistory: () => void;
 
   // Chat Assistant
   chatMessages: ChatMessage[];
@@ -120,6 +127,7 @@ interface AppContextValue {
   notifications: AppNotification[];
   unreadCount: number;
   markNotificationRead: (id: string) => void;
+  deleteNotification: (id: string) => void;
   markAllNotificationsRead: () => void;
   clearNotifications: () => void;
 
@@ -175,6 +183,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadLocal('shopping_items', INITIAL_SHOPPING_ITEMS),
   );
   const [activeListId, setActiveListId] = useState<string>(() => INITIAL_SHOPPING_LISTS[0].id);
+  const [shoppingHistory, setShoppingHistory] = useState<import('../types').ShoppingHistoryEntry[]>(() =>
+    loadLocal('shopping_history', []),
+  );
+  const [searchHistory, setSearchHistory] = useState<string[]>(() =>
+    loadLocal('search_history', ['Butter Chicken', 'Masor Tenga', 'Paneer', 'Quick Dinner']),
+  );
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => loadLocal('chat', []));
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     loadLocal('notifications', INITIAL_NOTIFICATIONS),
@@ -205,6 +219,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => saveLocal('meal_plan', mealPlan), [mealPlan]);
   useEffect(() => saveLocal('shopping_lists', shoppingLists), [shoppingLists]);
   useEffect(() => saveLocal('shopping_items', shoppingItems), [shoppingItems]);
+  useEffect(() => saveLocal('shopping_history', shoppingHistory), [shoppingHistory]);
+  useEffect(() => saveLocal('search_history', searchHistory), [searchHistory]);
   useEffect(() => {
     if (settings.saveChatHistory) saveLocal('chat', chatMessages);
   }, [chatMessages, settings.saveChatHistory]);
@@ -558,6 +574,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [kitchenItems, shoppingItems, activeListId, addShoppingItem, notify],
   );
 
+  const completeShoppingTrip = useCallback(() => {
+    const activeItems = shoppingItems.filter((i) => i.listId === activeListId);
+    if (!activeItems.length) return;
+    const listName = shoppingLists.find((l) => l.id === activeListId)?.name || 'Groceries';
+    const purchased = activeItems.filter((i) => i.isPurchased);
+    setShoppingHistory((prev) => [
+      {
+        id: `sh-${Date.now()}`,
+        listName,
+        totalItems: activeItems.length,
+        purchasedItems: purchased.length,
+        completedAt: new Date().toISOString(),
+        items: activeItems.map((i) => `${i.name} (${i.quantity} ${i.unit})`),
+      },
+      ...prev,
+    ].slice(0, 20));
+    setShoppingItems((prev) => prev.filter((i) => !(i.listId === activeListId && i.isPurchased)));
+    notify(`Archived "${listName}" trip (${purchased.length}/${activeItems.length} bought).`, 'success');
+  }, [shoppingItems, shoppingLists, activeListId, notify]);
+
+  const addSearchHistory = useCallback((q: string) => {
+    const cleaned = q.trim();
+    if (!cleaned) return;
+    setSearchHistory((prev) => [cleaned, ...prev.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 10));
+  }, []);
+
+  const clearSearchHistory = useCallback(() => {
+    setSearchHistory([]);
+    notify('Search history cleared', 'info');
+  }, [notify]);
+
   const addChatMessage = useCallback((msg: Omit<ChatMessage, 'id' | 'createdAt'>) => {
     setChatMessages((prev) => [
       ...prev,
@@ -573,6 +620,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
   }, []);
+
+  const deleteNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    notify('Notification deleted', 'info');
+  }, [notify]);
 
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
@@ -684,12 +736,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateShoppingItem,
     removeShoppingItem,
     addMissingIngredientsToList,
+    shoppingHistory,
+    completeShoppingTrip,
+    searchHistory,
+    addSearchHistory,
+    clearSearchHistory,
     chatMessages,
     addChatMessage,
     clearChat,
     notifications: allNotifications,
     unreadCount,
     markNotificationRead,
+    deleteNotification,
     markAllNotificationsRead,
     clearNotifications,
     supportTickets,

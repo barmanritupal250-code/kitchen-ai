@@ -19,10 +19,11 @@ const CATEGORIES: Array<'All' | IngredientCategory> = [
   'All',
   'Vegetables',
   'Fruits',
+  'Dairy',
   'Grains',
   'Spices',
-  'Dairy',
   'Meat',
+  'Seafood',
   'Bakery',
   'Other',
 ];
@@ -188,7 +189,7 @@ export function KitchenView() {
             const d = daysUntil(item.expiryDate);
             const tone = d < 0 ? 'red' : d <= 3 ? 'amber' : 'green';
             const statusText =
-              d < 0 ? t.kitchen.expired : d === 0 ? 'Today' : `${d} ${t.kitchen.expiringInDays}`;
+              d < 0 ? t.kitchen.expired : d === 0 ? 'Today' : d === 1 ? '1 day left' : `${d} ${t.kitchen.expiringInDays}`;
             return (
               <div key={item.id} className="kitchen-card flex flex-col justify-between p-4">
                 <div className="flex items-start justify-between gap-2">

@@ -18,7 +18,7 @@ import { dateOffsetIso } from '../../lib/storage';
 import type { IngredientCategory } from '../../types';
 import { Badge, Button } from '../ui/Shared';
 
-const CATEGORIES: IngredientCategory[] = ['Vegetables', 'Fruits', 'Grains', 'Spices', 'Dairy', 'Meat', 'Bakery', 'Other'];
+const CATEGORIES: IngredientCategory[] = ['Vegetables', 'Fruits', 'Dairy', 'Grains', 'Spices', 'Meat', 'Seafood', 'Bakery', 'Other'];
 
 interface DetectedItem {
   name: string;
@@ -36,6 +36,7 @@ export function ScannerView() {
     setPendingScanIngredients,
     navigate,
     notify,
+    apiHealth,
   } = useApp();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -199,6 +200,16 @@ export function ScannerView() {
           {t.scanner.subtitle}
         </p>
       </div>
+
+      {!apiHealth?.aiConfigured && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+          <span>
+            Live AI Vision backend is not connected. You can still open your camera or upload photos and add
+            ingredients manually below — Kitchen AI never fakes image detection results.
+          </span>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Viewfinder Card */}

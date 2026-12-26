@@ -20,10 +20,14 @@ export function AuthView({ onDone }: { onDone: () => void }) {
   const { enterLocalMode, notify, setUser } = useApp();
   const [screen, setScreen] = useState<AuthScreen>('welcome');
   const [fullName, setFullName] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [legalDialog, setLegalDialog] = useState<'terms' | 'privacy' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -57,6 +61,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
       setUser({
         id: data.user.id,
         email: data.user.email || email,
+        mobileNumber: (data.user.user_metadata?.mobile_number as string) || undefined,
         fullName: (data.user.user_metadata?.full_name as string) || email.split('@')[0],
         role: 'user',
         planTier: 'free',
@@ -64,6 +69,9 @@ export function AuthView({ onDone }: { onDone: () => void }) {
         onboardingCompleted: true,
         createdAt: data.user.created_at,
       });
+      if (!rememberMe) {
+        sessionStorage.setItem('kitchen_ai_ephemeral', '1');
+      }
       notify('Welcome back to Kitchen AI!', 'success');
       onDone();
     }
@@ -88,6 +96,10 @@ export function AuthView({ onDone }: { onDone: () => void }) {
       setError('Passwords do not match.');
       return;
     }
+    if (!acceptTerms) {
+      setError('Please accept the Terms & Conditions and Privacy Policy to continue.');
+      return;
+    }
     if (!supabase) {
       setError(
         'Supabase Auth is not configured. Add your Supabase project credentials in .env to create cloud accounts, or continue in Local Kitchen Mode.',
@@ -98,7 +110,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
     const { error: authErr } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName.trim() } },
+      options: { data: { full_name: fullName.trim(), mobile_number: mobileNumber.trim() || undefined } },
     });
     setLoading(false);
     if (authErr) {
@@ -239,20 +251,28 @@ export function AuthView({ onDone }: { onDone: () => void }) {
                       onDone();
                     }}
                   >
-                    Continue in Local Kitchen Mode <ArrowRight size={18} />
+                    Get Started (Local Mode) <ArrowRight size={18} />
                   </Button>
                   <div className="grid grid-cols-2 gap-2.5">
                     <Button variant="secondary" onClick={() => { clearFeedback(); setScreen('login'); }}>
-                      Sign In
+                      Login
                     </Button>
                     <Button variant="outline" onClick={() => { clearFeedback(); setScreen('signup'); }}>
-                      Create Account
+                      Sign Up
                     </Button>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-forest-600/70 dark:text-forest-300/70">
-                  Local mode saves inventory, meal plans, favorites, and settings on your device.
+                  By continuing you agree to our{' '}
+                  <button type="button" onClick={() => setLegalDialog('terms')} className="font-semibold underline hover:text-forest-900 dark:hover:text-cream-50">
+                    Terms
+                  </button>{' '}
+                  and{' '}
+                  <button type="button" onClick={() => setLegalDialog('privacy')} className="font-semibold underline hover:text-forest-900 dark:hover:text-cream-50">
+                    Privacy Policy
+                  </button>
+                  .
                 </p>
               </div>
             )}
@@ -290,11 +310,20 @@ export function AuthView({ onDone }: { onDone: () => void }) {
                   </div>
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="inline-flex items-center gap-2 text-forest-700 dark:text-cream-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="rounded accent-forest-700"
+                    />
+                    Remember me
+                  </label>
                   <button
                     type="button"
                     onClick={() => { clearFeedback(); setScreen('forgot-password'); }}
-                    className="text-xs font-semibold text-forest-600 hover:underline dark:text-saffron-400"
+                    className="font-semibold text-forest-600 hover:underline dark:text-saffron-400"
                   >
                     Forgot password?
                   </button>
@@ -322,7 +351,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
             )}
 
             {screen === 'signup' && (
-              <form onSubmit={handleSignup} className="space-y-4">
+              <form onSubmit={handleSignup} className="space-y-3.5">
                 <div>
                   <h2 className="font-display text-2xl font-bold text-forest-950 dark:text-cream-50">Create Account</h2>
                   <p className="text-xs text-forest-600/75 dark:text-cream-200/70">
@@ -332,8 +361,28 @@ export function AuthView({ onDone }: { onDone: () => void }) {
                 {error && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</div>}
                 <InputField icon={<User size={16} />} type="text" placeholder="Full Name" value={fullName} onChange={setFullName} label="Full Name" />
                 <InputField icon={<Mail size={16} />} type="email" placeholder="you@example.com" value={email} onChange={setEmail} label="Email" />
+                <InputField icon={<User size={16} />} type="tel" placeholder="+91 98765 43210 (optional)" value={mobileNumber} onChange={setMobileNumber} label="Mobile Number (optional)" />
                 <InputField icon={<Lock size={16} />} type="password" placeholder="At least 8 characters" value={password} onChange={setPassword} label="Password" />
                 <InputField icon={<Lock size={16} />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} label="Confirm Password" />
+
+                <label className="flex items-start gap-2 text-xs text-forest-700 dark:text-cream-200 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 rounded accent-forest-700"
+                  />
+                  <span>
+                    I accept the{' '}
+                    <button type="button" onClick={() => setLegalDialog('terms')} className="font-semibold underline">
+                      Terms & Conditions
+                    </button>{' '}
+                    and{' '}
+                    <button type="button" onClick={() => setLegalDialog('privacy')} className="font-semibold underline">
+                      Privacy Policy
+                    </button>.
+                  </span>
+                </label>
 
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Creating account...' : 'Create Account'}
@@ -347,6 +396,22 @@ export function AuthView({ onDone }: { onDone: () => void }) {
                   </button>
                 </div>
               </form>
+            )}
+
+            {legalDialog && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-elevated dark:bg-[#10261C] space-y-4">
+                  <h3 className="font-display text-xl font-bold">
+                    {legalDialog === 'terms' ? 'Terms & Conditions' : 'Privacy Policy'}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-forest-700 dark:text-cream-200">
+                    {legalDialog === 'terms'
+                      ? 'Kitchen AI provides recipe inspiration, pantry tracking, and estimated nutrition information. Values are estimates only and not medical advice. Always verify labels for food allergies.'
+                      : 'Private kitchen records belong solely to your account and are protected by Supabase Row Level Security (RLS) when connected. AI API keys remain strictly server-side.'}
+                  </p>
+                  <Button className="w-full" size="sm" onClick={() => setLegalDialog(null)}>Close</Button>
+                </div>
+              </div>
             )}
 
             {screen === 'verify-email' && (
@@ -421,12 +486,14 @@ function InputField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const inputId = `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   return (
     <div className="space-y-1">
-      <label className="text-xs font-semibold text-forest-800 dark:text-cream-200">{label}</label>
+      <label htmlFor={inputId} className="text-xs font-semibold text-forest-800 dark:text-cream-200">{label}</label>
       <div className="relative">
         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-forest-500/70">{icon}</span>
         <input
+          id={inputId}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}

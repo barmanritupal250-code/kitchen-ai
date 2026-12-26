@@ -6,6 +6,7 @@ import { ToastHost } from './components/ui/Shared';
 import { AuthView } from './components/views/AuthView';
 import { OnboardingView } from './components/views/OnboardingView';
 import { HomeView } from './components/views/HomeView';
+import { AiKitchenHubView } from './components/views/AiKitchenHubView';
 import { ScannerView } from './components/views/ScannerView';
 import { KitchenView } from './components/views/KitchenView';
 import { RecipeGeneratorView } from './components/views/RecipeGeneratorView';
@@ -15,9 +16,11 @@ import { CookingModeView } from './components/views/CookingModeView';
 import { AssistantView } from './components/views/AssistantView';
 import { MealPlannerView } from './components/views/MealPlannerView';
 import { ShoppingListView } from './components/views/ShoppingListView';
+import { NutritionView } from './components/views/NutritionView';
 import { FavoritesView } from './components/views/FavoritesView';
 import { ProfileView } from './components/views/ProfileView';
 import { SettingsView } from './components/views/SettingsView';
+import { HelpSupportView } from './components/views/HelpSupportView';
 import { NotificationsView } from './components/views/NotificationsView';
 import { AdminView } from './components/views/AdminView';
 
@@ -52,6 +55,8 @@ function KitchenAppInner() {
     switch (route) {
       case 'home':
         return <HomeView />;
+      case 'ai-hub':
+        return <AiKitchenHubView />;
       case 'scanner':
         return <ScannerView />;
       case 'kitchen':
@@ -70,12 +75,16 @@ function KitchenAppInner() {
         return <MealPlannerView />;
       case 'shopping':
         return <ShoppingListView />;
+      case 'nutrition':
+        return <NutritionView />;
       case 'favorites':
         return <FavoritesView />;
       case 'profile':
         return <ProfileView />;
       case 'settings':
         return <SettingsView />;
+      case 'help':
+        return <HelpSupportView />;
       case 'notifications':
         return <NotificationsView />;
       case 'admin':

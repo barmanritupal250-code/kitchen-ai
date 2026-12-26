@@ -122,7 +122,7 @@ export const INITIAL_SHOPPING_LISTS: ShoppingList[] = [
 ];
 
 export const INITIAL_SHOPPING_ITEMS: ShoppingListItem[] = [
-  { id: 'si-1', listId: 'list-weekly', name: 'Rohu Fish', category: 'Meat', quantity: 500, unit: 'g', isPurchased: false, sourceRecipeTitle: 'Assamese Masor Tenga' },
+  { id: 'si-1', listId: 'list-weekly', name: 'Rohu Fish', category: 'Seafood', quantity: 500, unit: 'g', isPurchased: false, sourceRecipeTitle: 'Assamese Masor Tenga' },
   { id: 'si-2', listId: 'list-weekly', name: 'Fresh Coriander', category: 'Vegetables', quantity: 1, unit: 'bunch', isPurchased: false },
   { id: 'si-3', listId: 'list-weekly', name: 'Greek Yogurt', category: 'Dairy', quantity: 200, unit: 'g', isPurchased: true },
   { id: 'si-4', listId: 'list-weekly', name: 'Avocado', category: 'Fruits', quantity: 2, unit: 'pcs', isPurchased: false },

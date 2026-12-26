@@ -11,11 +11,13 @@ export type IngredientCategory =
   | 'Spices'
   | 'Dairy'
   | 'Meat'
+  | 'Seafood'
   | 'Bakery'
   | 'Other';
 
 export type AppRoute =
   | 'home'
+  | 'ai-hub'
   | 'scanner'
   | 'kitchen'
   | 'generator'
@@ -25,8 +27,10 @@ export type AppRoute =
   | 'assistant'
   | 'planner'
   | 'shopping'
+  | 'nutrition'
   | 'favorites'
   | 'notifications'
+  | 'help'
   | 'profile'
   | 'settings'
   | 'admin';
@@ -42,6 +46,7 @@ export type AuthScreen =
 export interface UserProfile {
   id: string;
   email: string;
+  mobileNumber?: string;
   fullName: string;
   avatarUrl?: string;
   role: 'user' | 'admin' | 'moderator';
@@ -232,4 +237,13 @@ export interface SupportTicket {
   message: string;
   status: 'open' | 'in_progress' | 'closed';
   createdAt: string;
+}
+
+export interface ShoppingHistoryEntry {
+  id: string;
+  listName: string;
+  totalItems: number;
+  purchasedItems: number;
+  completedAt: string;
+  items: string[];
 }

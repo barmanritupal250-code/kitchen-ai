@@ -1,22 +1,33 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Search, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, Clock, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { EmptyState, RecipeCard } from '../ui/Shared';
 
+const DISCOVER_PILLS = [
+  'All',
+  'Trending',
+  'Popular',
+  'New',
+  'Indian',
+  'Assamese',
+  'South Indian',
+  'Italian',
+  'Chinese',
+  'Vegetarian',
+  'Non-Vegetarian',
+  'Vegan',
+  'Quick Meals',
+];
+
 export function RecipesView() {
-  const { recipes, globalSearch, setGlobalSearch, kitchenItems } = useApp();
-  const [cuisine, setCuisine] = useState('All');
+  const { recipes, globalSearch, setGlobalSearch, kitchenItems, searchHistory, addSearchHistory, clearSearchHistory } =
+    useApp();
+  const [activePill, setActivePill] = useState('All');
   const [mealType, setMealType] = useState('All');
-  const [diet, setDiet] = useState('All');
   const [difficulty, setDifficulty] = useState('All');
   const [maxTime, setMaxTime] = useState(120);
   const [sortBy, setSortBy] = useState<'popular' | 'time' | 'rating'>('popular');
   const [showFilters, setShowFilters] = useState(false);
-
-  const cuisines = useMemo(
-    () => ['All', ...Array.from(new Set(recipes.map((r) => r.cuisine)))],
-    [recipes],
-  );
 
   const pantryNames = useMemo(
     () => new Set(kitchenItems.map((i) => i.name.toLowerCase())),
@@ -26,9 +37,16 @@ export function RecipesView() {
   const filtered = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
     return recipes
-      .filter((r) => (cuisine === 'All' ? true : r.cuisine === cuisine))
+      .filter((r) => {
+        if (activePill === 'All') return true;
+        if (activePill === 'Trending') return r.popularity >= 92;
+        if (activePill === 'Popular') return r.rating >= 4.8;
+        if (activePill === 'New') return Boolean(r.isAiGenerated || r.tags.includes('new') || r.popularity <= 90);
+        if (activePill === 'Quick Meals') return r.prepTimeMin + r.cookTimeMin <= 30;
+        if (['Vegetarian', 'Non-Vegetarian', 'Vegan'].includes(activePill)) return r.dietType === activePill;
+        return r.cuisine.toLowerCase().includes(activePill.toLowerCase()) || r.tags.includes(activePill.toLowerCase());
+      })
       .filter((r) => (mealType === 'All' ? true : r.mealType === mealType))
-      .filter((r) => (diet === 'All' ? true : r.dietType === diet))
       .filter((r) => (difficulty === 'All' ? true : r.difficulty === difficulty))
       .filter((r) => r.prepTimeMin + r.cookTimeMin <= maxTime)
       .filter((r) => {
@@ -46,12 +64,11 @@ export function RecipesView() {
         if (sortBy === 'rating') return b.rating - a.rating;
         return b.popularity - a.popularity;
       });
-  }, [recipes, cuisine, mealType, diet, difficulty, maxTime, sortBy, globalSearch]);
+  }, [recipes, activePill, mealType, difficulty, maxTime, sortBy, globalSearch]);
 
   const resetFilters = () => {
-    setCuisine('All');
+    setActivePill('All');
     setMealType('All');
-    setDiet('All');
     setDifficulty('All');
     setMaxTime(120);
     setGlobalSearch('');
@@ -62,10 +79,10 @@ export function RecipesView() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-forest-950 dark:text-cream-50 sm:text-3xl">
-            Recipe Discovery
+            Discover Recipes
           </h1>
           <p className="mt-1 text-sm text-forest-700/75 dark:text-cream-200/70">
-            Explore {filtered.length} curated & saved recipes across Indian, Assamese, and global cuisines.
+            Explore {filtered.length} recipes across Trending, Indian, Assamese, South Indian, Italian, and Quick Meals.
           </p>
         </div>
         <button
@@ -76,51 +93,70 @@ export function RecipesView() {
         </button>
       </div>
 
-      {/* Search + quick meal tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      {/* Global Search Input + History */}
+      <div className="space-y-2.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addSearchHistory(globalSearch);
+          }}
+          className="relative"
+        >
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-forest-500/70" />
           <input
             type="search"
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            placeholder="Search by dish name, cuisine, ingredient, or mood..."
+            placeholder="Search recipes, ingredients, cuisines, or cooking methods..."
             className="w-full rounded-xl border border-cream-300 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-forest-500 focus:outline-none dark:border-forest-800 dark:bg-forest-900/70 dark:text-cream-100"
           />
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {['All', 'Breakfast', 'Lunch', 'Dinner'].map((m) => (
-            <button
-              key={m}
-              onClick={() => setMealType(m)}
-              className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                mealType === m
-                  ? 'bg-forest-700 text-cream-50'
-                  : 'bg-white border border-cream-200 text-forest-800 dark:bg-forest-900 dark:border-forest-800 dark:text-cream-100'
-              }`}
-            >
-              {m}
+        </form>
+
+        {searchHistory.length > 0 && !globalSearch && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest-600/80 dark:text-forest-300">
+              <Clock size={12} /> Recent:
+            </span>
+            {searchHistory.slice(0, 6).map((term) => (
+              <button
+                key={term}
+                onClick={() => setGlobalSearch(term)}
+                className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium border border-cream-200 hover:border-forest-400 dark:bg-forest-900 dark:border-forest-800"
+              >
+                {term}
+              </button>
+            ))}
+            <button onClick={clearSearchHistory} className="ml-1 inline-flex items-center gap-1 text-[11px] text-rose-500 hover:underline">
+              <Trash2 size={11} /> Clear
             </button>
-          ))}
-        </div>
+          </div>
+        )}
+      </div>
+
+      {/* Category & Cuisine Discovery Pills */}
+      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible">
+        {DISCOVER_PILLS.map((pill) => (
+          <button
+            key={pill}
+            onClick={() => setActivePill(pill)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              activePill === pill
+                ? 'bg-forest-700 text-cream-50 shadow-sm'
+                : 'bg-white border border-cream-200 text-forest-800 hover:bg-cream-50 dark:bg-forest-900 dark:border-forest-800 dark:text-cream-100'
+            }`}
+          >
+            {pill}
+          </button>
+        ))}
       </div>
 
       {/* Expanded Filters */}
       {showFilters && (
-        <div className="kitchen-card grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-5 animate-slide-up">
+        <div className="kitchen-card grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 animate-slide-up">
           <div>
-            <label className="text-[11px] font-bold uppercase text-forest-600 dark:text-forest-300">Cuisine</label>
-            <select value={cuisine} onChange={(e) => setCuisine(e.target.value)} className="mt-1 w-full rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-xs dark:border-forest-700 dark:bg-forest-900">
-              {cuisines.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="text-[11px] font-bold uppercase text-forest-600 dark:text-forest-300">Diet</label>
-            <select value={diet} onChange={(e) => setDiet(e.target.value)} className="mt-1 w-full rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-xs dark:border-forest-700 dark:bg-forest-900">
-              <option value="All">All</option>
-              <option value="Vegetarian">Vegetarian</option>
-              <option value="Non-Vegetarian">Non-Vegetarian</option>
-              <option value="Vegan">Vegan</option>
+            <label className="text-[11px] font-bold uppercase text-forest-600 dark:text-forest-300">Meal Type</label>
+            <select value={mealType} onChange={(e) => setMealType(e.target.value)} className="mt-1 w-full rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-xs dark:border-forest-700 dark:bg-forest-900">
+              {['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'].map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>
@@ -146,7 +182,7 @@ export function RecipesView() {
               <option value="time">Quickest First</option>
             </select>
           </div>
-          <div className="sm:col-span-2 lg:col-span-5 flex justify-end">
+          <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
             <button onClick={resetFilters} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline">
               <X size={13} /> Clear all filters
             </button>

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   Bell,
   BookOpen,
   CalendarDays,
-  Camera,
   ChefHat,
   Globe,
   Heart,
   Home,
+  LifeBuoy,
   MessageSquareText,
   Moon,
   Package,
@@ -20,6 +21,7 @@ import {
   User,
   Menu,
   X,
+  Camera,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppRoute, Language } from '../../types';
@@ -53,9 +55,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: 'Discover',
       items: [
         { id: 'home', label: t.nav.home, icon: <Home size={18} /> },
-        { id: 'recipes', label: t.nav.recipes, icon: <BookOpen size={18} /> },
+        { id: 'recipes', label: 'Discover', icon: <BookOpen size={18} /> },
+        { id: 'ai-hub', label: 'AI Kitchen', icon: <Sparkles size={18} /> },
         { id: 'scanner', label: t.nav.scanner, icon: <Camera size={18} /> },
-        { id: 'generator', label: t.nav.generator, icon: <Sparkles size={18} /> },
+        { id: 'generator', label: t.nav.generator, icon: <ChefHat size={18} /> },
         { id: 'assistant', label: t.nav.assistant, icon: <MessageSquareText size={18} /> },
       ],
     },
@@ -65,6 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { id: 'kitchen', label: t.nav.kitchen, icon: <Package size={18} />, badge: expiringItems.length || undefined },
         { id: 'planner', label: t.nav.planner, icon: <CalendarDays size={18} /> },
         { id: 'shopping', label: t.nav.shopping, icon: <ShoppingCart size={18} /> },
+        { id: 'nutrition', label: 'Nutrition', icon: <Activity size={18} /> },
         { id: 'favorites', label: t.nav.favorites, icon: <Heart size={18} /> },
       ],
     },
@@ -74,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { id: 'notifications', label: t.nav.notifications, icon: <Bell size={18} />, badge: unreadCount || undefined },
         { id: 'profile', label: t.nav.profile, icon: <User size={18} /> },
         { id: 'settings', label: t.nav.settings, icon: <Settings size={18} /> },
+        { id: 'help', label: 'Help Center', icon: <LifeBuoy size={18} /> },
         { id: 'admin', label: t.nav.admin, icon: <ShieldCheck size={18} /> },
       ],
     },
@@ -316,35 +321,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation: Home, Discover, AI Kitchen, My Kitchen, Profile */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-cream-200 bg-white/95 backdrop-blur-md dark:border-forest-800 dark:bg-[#0D2118]/95 lg:hidden safe-bottom">
         <div className="mx-auto flex max-w-lg items-center justify-around px-2 pt-2">
           <MobileNavBtn icon={<Home size={20} />} label={t.nav.home} active={route === 'home'} onClick={() => navigate('home')} />
           <MobileNavBtn
             icon={<BookOpen size={20} />}
-            label={t.nav.recipes}
+            label="Discover"
             active={route === 'recipes' || route === 'recipe-detail'}
             onClick={() => navigate('recipes')}
           />
           <button
-            onClick={() => navigate('scanner')}
-            aria-label={t.nav.scanner}
-            className="relative -mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-forest-600 to-forest-800 text-cream-50 shadow-elevated ring-4 ring-white transition active:scale-95 dark:ring-[#0D2118]"
+            onClick={() => navigate('ai-hub')}
+            aria-label="AI Kitchen"
+            className={`relative -mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-forest-600 to-forest-800 text-cream-50 shadow-elevated ring-4 ring-white transition active:scale-95 dark:ring-[#0D2118] ${
+              ['ai-hub', 'scanner', 'generator', 'assistant'].includes(route) ? 'ring-saffron-400/70' : ''
+            }`}
           >
-            <Camera size={22} />
+            <Sparkles size={22} />
           </button>
           <MobileNavBtn
             icon={<Package size={20} />}
-            label="Kitchen"
+            label="My Kitchen"
             active={route === 'kitchen'}
             onClick={() => navigate('kitchen')}
             badge={expiringItems.length}
           />
           <MobileNavBtn
-            icon={<ShoppingCart size={20} />}
-            label="Shop"
-            active={route === 'shopping'}
-            onClick={() => navigate('shopping')}
+            icon={<User size={20} />}
+            label={t.nav.profile}
+            active={route === 'profile' || route === 'settings'}
+            onClick={() => navigate('profile')}
           />
         </div>
       </nav>

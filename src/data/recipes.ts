@@ -89,7 +89,7 @@ export const CURATED_RECIPES: Recipe[] = [
     cookTimeMin: 20,
     servings: 3,
     ingredients: [
-      { name: 'Rohu Fish', quantity: 500, unit: 'g', category: 'Meat' },
+      { name: 'Rohu Fish', quantity: 500, unit: 'g', category: 'Seafood' },
       { name: 'Tomato', quantity: 3, unit: 'pcs', category: 'Vegetables' },
       { name: 'Lemon', quantity: 1, unit: 'pcs', category: 'Fruits' },
       { name: 'Mustard Oil', quantity: 3, unit: 'tbsp', category: 'Other' },

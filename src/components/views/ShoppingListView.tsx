@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
+  History,
   Plus,
   Share2,
   ShoppingCart,
@@ -10,12 +12,13 @@ import { useApp } from '../../context/AppContext';
 import type { IngredientCategory } from '../../types';
 import { Badge, Button, EmptyState } from '../ui/Shared';
 
-const CATEGORIES: IngredientCategory[] = ['Vegetables', 'Fruits', 'Grains', 'Spices', 'Dairy', 'Meat', 'Bakery', 'Other'];
+const CATEGORIES: IngredientCategory[] = ['Vegetables', 'Fruits', 'Dairy', 'Grains', 'Spices', 'Meat', 'Seafood', 'Bakery', 'Other'];
 
 export function ShoppingListView() {
   const {
     shoppingLists,
     shoppingItems,
+    shoppingHistory,
     activeListId,
     setActiveListId,
     createShoppingList,
@@ -23,6 +26,7 @@ export function ShoppingListView() {
     addShoppingItem,
     toggleShoppingItem,
     removeShoppingItem,
+    completeShoppingTrip,
     notify,
   } = useApp();
 
@@ -75,7 +79,9 @@ export function ShoppingListView() {
 
   const handleShare = async () => {
     const listTitle = shoppingLists.find((l) => l.id === activeListId)?.name || 'Shopping List';
-    const text = `${listTitle}\n` + items.map((i) => `${i.isPurchased ? '[x]' : '[ ]'} ${i.name} — ${i.quantity} ${i.unit}`).join('\n');
+    const text =
+      `${listTitle}\n` +
+      items.map((i) => `${i.isPurchased ? '[x]' : '[ ]'} ${i.name} — ${i.quantity} ${i.unit}`).join('\n');
     if (navigator.share) await navigator.share({ title: listTitle, text }).catch(() => {});
     else {
       await navigator.clipboard?.writeText(text);
@@ -91,14 +97,19 @@ export function ShoppingListView() {
             <ShoppingCart size={24} className="text-forest-600 dark:text-saffron-400" /> Smart Shopping List
           </h1>
           <p className="mt-1 text-sm text-forest-700/75 dark:text-cream-200/70">
-            Organize groceries by category across multiple lists and share with family.
+            Organize groceries by category across multiple lists, archive trips, and share.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={handleShare}>
             <Share2 size={14} /> Share
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setShowNewList((v) => !v)}>
+          {purchasedCount > 0 && (
+            <Button variant="secondary" size="sm" onClick={completeShoppingTrip}>
+              <CheckCircle2 size={14} /> Complete Trip
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setShowNewList((v) => !v)}>
             <Plus size={14} /> New List
           </Button>
         </div>
@@ -246,6 +257,28 @@ export function ShoppingListView() {
               </ul>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Shopping History */}
+      {shoppingHistory.length > 0 && (
+        <div className="kitchen-card p-5 space-y-3">
+          <h2 className="font-display text-lg font-bold flex items-center gap-2">
+            <History size={18} className="text-forest-600 dark:text-saffron-400" /> Shopping History
+          </h2>
+          <div className="space-y-2.5">
+            {shoppingHistory.map((h) => (
+              <div key={h.id} className="rounded-xl bg-cream-100 p-3 text-xs dark:bg-forest-900/60">
+                <div className="flex items-center justify-between font-semibold">
+                  <span>{h.listName}</span>
+                  <span className="text-forest-600 dark:text-saffron-400">
+                    {h.purchasedItems}/{h.totalItems} bought · {new Date(h.completedAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="mt-1 opacity-75 line-clamp-2">{h.items.join(', ')}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

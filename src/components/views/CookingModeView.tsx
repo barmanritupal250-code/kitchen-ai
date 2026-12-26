@@ -215,7 +215,7 @@ export function CookingModeView() {
       )}
 
       {/* Main Step Card */}
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-6 p-5 sm:p-8">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-5 p-5 pb-24 sm:p-8 sm:pb-24">
         <div className="kitchen-card overflow-hidden">
           <div className="relative h-44 sm:h-56 overflow-hidden">
             <img src={selectedRecipe.imageUrl} alt={selectedRecipe.title} className="h-full w-full object-cover" />
