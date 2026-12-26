@@ -28,8 +28,10 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Install dependencies
         run: npm ci
@@ -61,3 +63,11 @@ jobs:
         with:
           files: KitchenAI-v1.0.0.apk
           generate_release_notes: true
+          name: Kitchen AI v1.0.0
+          body: |
+            ## Kitchen AI v1.0.0 — Android APK
+            Download **KitchenAI-v1.0.0.apk** below and install it on your Android device (Android 6.0+).
+            - Forest-green & warm cream commercial-grade UI (Light & Dark Mode)
+            - Multilingual: English, Hindi (हिन्दी), Assamese (অসমীয়া)
+            - 11 studio-photographed curated recipes, offline-friendly pantry, meal planner, shopping lists & Smart Cooking Mode
+            - AI Food Scanner, Recipe Generator & Cooking Assistant (connect backend `.env` keys for live AI)
