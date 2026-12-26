@@ -202,12 +202,16 @@ export function ScannerView() {
       </div>
 
       {!apiHealth?.aiConfigured && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300/80 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
-          <span>
-            Live AI Vision backend is not connected. You can still open your camera or upload photos and add
-            ingredients manually below — Kitchen AI never fakes image detection results.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-200 bg-forest-50/90 p-3.5 text-xs text-forest-900 dark:border-forest-800 dark:bg-forest-900/60 dark:text-cream-100">
+          <div className="flex items-start gap-2.5 flex-1 min-w-[200px]">
+            <Sparkles size={16} className="mt-0.5 shrink-0 text-forest-600 dark:text-saffron-400" />
+            <span>
+              <strong>Want auto photo scanning?</strong> Add your free Gemini API key in Settings → AI Connection, or tap ingredients manually below.
+            </span>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => navigate('settings')}>
+            Connect Live AI
+          </Button>
         </div>
       )}
 

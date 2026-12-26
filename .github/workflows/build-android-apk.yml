@@ -56,26 +56,25 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.3.0.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.4.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KitchenAI-APK
-          path: KitchenAI-v1.3.0.apk
+          path: KitchenAI-v1.4.0.apk
 
       - name: Publish Release APK (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: KitchenAI-v1.3.0.apk
+          files: KitchenAI-v1.4.0.apk
           generate_release_notes: true
-          name: Kitchen AI v1.3.0
+          name: Kitchen AI v1.4.0
           body: |
-            ## Kitchen AI v1.3.0 — Android APK
-            Download **KitchenAI-v1.3.0.apk** below and install it on your Android device (Android 6.0+).
-            - Added **Google Login**, **Facebook Login**, and **Mobile Number SMS OTP (+91 India)** UI & Supabase flows (requires Supabase keys/secrets for live auth — never fakes OTP or login)
-            - Added Android deep-link callback `com.kitchenai.app://auth/callback`
-            - Includes **"What Can I Cook?" (home ingredient selector + Hindi/English/Assamese cooking videos)**
-            - Forest-green & warm cream commercial-grade UI (Light & Dark Mode)
-            - AI Food Scanner, Recipe Generator & Cooking Assistant (connect backend `.env` keys for live AI)
+            ## Kitchen AI v1.4.0 — Android APK
+            Download **KitchenAI-v1.4.0.apk** below and install it on your Android device (Android 6.0+).
+            - **Zero-error AI experience:** Built-in **Offline Kitchen Helper** answers pantry, substitution, technique & Hinglish queries even without internet or API keys
+            - **One-tap Live Gemini AI:** Paste your own free Gemini API key or Server URL in **Settings → AI Connection** (with Test Connection button) to unlock live AI Food Scanning, Recipe Generation & Chat directly on your phone
+            - **Smooth Curated Recipe Generator fallback** + **What Can I Cook? + Hindi/English/Assamese Cooking Videos**
+            - **Smooth Android back-button navigation** + Google, Facebook & Mobile OTP (+91) auth UI

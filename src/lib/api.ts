@@ -1,7 +1,23 @@
 import type { IngredientCategory, Language, Recipe } from '../types';
 import { supabase } from './supabase';
+import {
+  directGeminiChat,
+  directGeminiRecipe,
+  directGeminiScan,
+  getLocalAiConfig,
+  hasPersonalGeminiKey,
+} from './directAi';
 
-const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
+const ENV_API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
+
+export function getActiveApiBase(): string {
+  const local = getLocalAiConfig().serverUrl;
+  return local || ENV_API_BASE;
+}
+
+export function isAnyLiveAiConfigured(): boolean {
+  return Boolean(getActiveApiBase() || hasPersonalGeminiKey());
+}
 
 async function authHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -28,10 +44,21 @@ export interface HealthStatus {
 }
 
 export async function checkApiHealth(): Promise<HealthStatus | null> {
+  if (hasPersonalGeminiKey()) {
+    return {
+      status: 'ok',
+      aiConfigured: true,
+      provider: `Gemini (Device Key · ${getLocalAiConfig().geminiModel})`,
+      youtubeConfigured: false,
+      supabaseAuthConfigured: Boolean(supabase),
+    };
+  }
+  const base = getActiveApiBase();
+  if (!base) return null;
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 3000);
-    const res = await fetch(`${API_BASE}/api/health`, { signal: ctrl.signal });
+    const res = await fetch(`${base}/api/health`, { signal: ctrl.signal });
     clearTimeout(timer);
     if (!res.ok) return null;
     return (await res.json()) as HealthStatus;
@@ -55,30 +82,46 @@ export interface ScanApiResponse {
 }
 
 export async function scanIngredientsApi(imageDataUrl: string): Promise<{ data?: ScanApiResponse; error?: ApiError }> {
-  try {
-    const res = await fetch(`${API_BASE}/api/ai/scan`, {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify({ imageDataUrl }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
+  const base = getActiveApiBase();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/ai/scan`, {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ imageDataUrl }),
+      });
+      const json = await res.json();
+      if (res.ok) return { data: json as ScanApiResponse };
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: json.error || 'AI_ERROR', message: json.message || 'Vision server returned an error.' } };
+      }
+    } catch {
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: 'OFFLINE_MODE', message: 'Connect a personal Gemini API key in Settings → AI Connection to scan photos automatically.' } };
+      }
+    }
+  }
+
+  if (hasPersonalGeminiKey()) {
+    try {
+      const result = await directGeminiScan(imageDataUrl);
+      return { data: { provider: 'gemini', result } };
+    } catch (err) {
       return {
         error: {
-          code: json.error || 'AI_ERROR',
-          message: json.message || 'Could not analyze image. Ensure the AI backend API is running and configured.',
+          code: 'GEMINI_ERROR',
+          message: err instanceof Error ? err.message : 'Gemini Vision scan failed.',
         },
       };
     }
-    return { data: json as ScanApiResponse };
-  } catch {
-    return {
-      error: {
-        code: 'BACKEND_UNREACHABLE',
-        message: 'AI Vision backend is unreachable. Start the Kitchen AI server with GEMINI_API_KEY configured, or add ingredients manually.',
-      },
-    };
   }
+
+  return {
+    error: {
+      code: 'OFFLINE_MODE',
+      message: 'To scan photos automatically with AI, add your free Gemini API key in Settings → AI Connection (or tap ingredients below manually).',
+    },
+  };
 }
 
 export interface GenerateRecipeParams {
@@ -96,63 +139,78 @@ export interface GenerateRecipeParams {
 export async function generateRecipeApi(
   params: GenerateRecipeParams,
 ): Promise<{ recipe?: Recipe; provider?: string; error?: ApiError }> {
-  try {
-    const res = await fetch(`${API_BASE}/api/ai/recipe`, {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify(params),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      return {
-        error: {
-          code: json.error || 'AI_ERROR',
-          message: json.message || 'AI Recipe Generator backend is not configured yet.',
-        },
-      };
+  const base = getActiveApiBase();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/ai/recipe`, {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        const r = json.recipe;
+        return {
+          provider: json.provider,
+          recipe: {
+            id: `ai-${Date.now()}`,
+            slug: `ai-${Date.now()}`,
+            title: r.title,
+            description: r.description,
+            imageUrl: '/images/hero-ingredients.jpg',
+            cuisine: r.cuisine || params.cuisine,
+            mealType: r.mealType || 'Dinner',
+            dietType: r.dietType || 'Vegetarian',
+            difficulty: r.difficulty || 'Easy',
+            prepTimeMin: Number(r.prepTimeMin || 10),
+            cookTimeMin: Number(r.cookTimeMin || 20),
+            servings: Number(r.servings || params.servings),
+            ingredients: Array.isArray(r.ingredients) ? r.ingredients : [],
+            steps: Array.isArray(r.steps) ? r.steps : [],
+            substitutions: Array.isArray(r.substitutions) ? r.substitutions : [],
+            allergens: Array.isArray(r.allergens) ? r.allergens : [],
+            nutritionEstimate: r.nutritionEstimate || {
+              calories: 0,
+              protein: 0,
+              carbs: 0,
+              fat: 0,
+              fiber: 0,
+              source: 'AI rough estimate — not medical advice',
+            },
+            tags: ['ai-generated'],
+            popularity: 80,
+            rating: 5,
+            reviewCount: 0,
+            isAiGenerated: true,
+            createdAt: new Date().toISOString(),
+          },
+        };
+      }
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: json.error || 'AI_ERROR', message: json.message || 'AI server returned an error.' } };
+      }
+    } catch {
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: 'OFFLINE_MODE', message: 'Showing curated library matches — add a Gemini key in Settings → AI Connection for custom AI recipes.' } };
+      }
     }
-    const r = json.recipe;
-    const recipe: Recipe = {
-      id: `ai-${Date.now()}`,
-      slug: `ai-${Date.now()}`,
-      title: r.title,
-      description: r.description,
-      imageUrl: '/images/hero-ingredients.jpg',
-      cuisine: r.cuisine || params.cuisine,
-      mealType: r.mealType || 'Dinner',
-      dietType: r.dietType || 'Vegetarian',
-      difficulty: r.difficulty || 'Easy',
-      prepTimeMin: Number(r.prepTimeMin || 10),
-      cookTimeMin: Number(r.cookTimeMin || 20),
-      servings: Number(r.servings || params.servings),
-      ingredients: Array.isArray(r.ingredients) ? r.ingredients : [],
-      steps: Array.isArray(r.steps) ? r.steps : [],
-      substitutions: Array.isArray(r.substitutions) ? r.substitutions : [],
-      allergens: Array.isArray(r.allergens) ? r.allergens : [],
-      nutritionEstimate: r.nutritionEstimate || {
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        fat: 0,
-        fiber: 0,
-        source: 'AI rough estimate — not medical advice',
-      },
-      tags: ['ai-generated'],
-      popularity: 80,
-      rating: 5,
-      reviewCount: 0,
-      isAiGenerated: true,
-      createdAt: new Date().toISOString(),
-    };
-    return { recipe, provider: json.provider };
-  } catch {
-    return {
-      error: {
-        code: 'BACKEND_UNREACHABLE',
-        message: 'AI server is not connected. You can still match recipes from the curated offline library below.',
-      },
-    };
   }
+
+  if (hasPersonalGeminiKey()) {
+    try {
+      const recipe = await directGeminiRecipe(params);
+      return { recipe, provider: 'gemini' };
+    } catch (err) {
+      return { error: { code: 'GEMINI_ERROR', message: err instanceof Error ? err.message : 'Gemini recipe generation failed.' } };
+    }
+  }
+
+  return {
+    error: {
+      code: 'OFFLINE_MODE',
+      message: 'Showing curated library matches — add a free Gemini API key in Settings → AI Connection for custom AI recipes.',
+    },
+  };
 }
 
 export async function sendAssistantChatApi(params: {
@@ -160,31 +218,41 @@ export async function sendAssistantChatApi(params: {
   context: string;
   language: Language;
 }): Promise<{ reply?: string; provider?: string; error?: ApiError }> {
-  try {
-    const res = await fetch(`${API_BASE}/api/ai/chat`, {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify(params),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      return {
-        error: {
-          code: json.error || 'AI_ERROR',
-          message: json.message || 'AI Assistant backend is not configured yet.',
-        },
-      };
+  const base = getActiveApiBase();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/ai/chat`, {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (res.ok) return { reply: String(json.reply || ''), provider: json.provider };
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: json.error || 'AI_ERROR', message: json.message || 'AI server returned an error.' } };
+      }
+    } catch {
+      if (!hasPersonalGeminiKey()) {
+        return { error: { code: 'OFFLINE_MODE', message: 'Offline mode active.' } };
+      }
     }
-    return { reply: String(json.reply || ''), provider: json.provider };
-  } catch {
-    return {
-      error: {
-        code: 'BACKEND_UNREACHABLE',
-        message:
-          'Unable to reach the Kitchen AI backend API. Configure GEMINI_API_KEY (or OPENAI_API_KEY) on the server to enable live AI chat.',
-      },
-    };
   }
+
+  if (hasPersonalGeminiKey()) {
+    try {
+      const reply = await directGeminiChat(params);
+      return { reply, provider: 'gemini' };
+    } catch (err) {
+      return { error: { code: 'GEMINI_ERROR', message: err instanceof Error ? err.message : 'Gemini chat failed.' } };
+    }
+  }
+
+  return {
+    error: {
+      code: 'OFFLINE_MODE',
+      message: 'Offline Kitchen Helper active.',
+    },
+  };
 }
 
 export interface CookingVideoItem {
@@ -209,11 +277,21 @@ export async function searchCookingVideosApi(
   lang: Language = 'en',
 ): Promise<{ videos?: CookingVideoItem[]; youtubeSearchUrl: string; error?: ApiError }> {
   const youtubeSearchUrl = buildYouTubeSearchUrl(query, lang);
+  const base = getActiveApiBase();
+  if (!base) {
+    return {
+      youtubeSearchUrl,
+      error: {
+        code: 'OFFLINE_MODE',
+        message: 'Opening real YouTube video results — tap "Open All on YouTube" or any dish card below.',
+      },
+    };
+  }
   try {
     const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
     const fullQuery = query.toLowerCase().includes('recipe') ? query : `${query} ${suffix}`;
     const res = await fetch(
-      `${API_BASE}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
+      `${base}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
     );
     const json = await res.json();
     if (!res.ok) {
@@ -221,7 +299,7 @@ export async function searchCookingVideosApi(
         youtubeSearchUrl: json.youtubeSearchUrl || youtubeSearchUrl,
         error: {
           code: json.error || 'VIDEO_SEARCH_UNAVAILABLE',
-          message: json.message || 'Embedded video search is not configured yet.',
+          message: json.message || 'Tap "Open All on YouTube" to watch step-by-step videos.',
         },
       };
     }
@@ -230,8 +308,8 @@ export async function searchCookingVideosApi(
     return {
       youtubeSearchUrl,
       error: {
-        code: 'BACKEND_UNREACHABLE',
-        message: 'Connect the Kitchen AI server with YOUTUBE_API_KEY for embedded playback, or open YouTube directly.',
+        code: 'OFFLINE_MODE',
+        message: 'Tap "Open All on YouTube" or any dish card below to watch real cooking videos.',
       },
     };
   }

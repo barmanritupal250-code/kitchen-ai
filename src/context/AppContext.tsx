@@ -52,6 +52,7 @@ interface AppContextValue {
   updateProfile: (patch: Partial<UserProfile>) => void;
   authLoading: boolean;
   apiHealth: HealthStatus | null;
+  refreshApiHealth: () => Promise<void>;
 
   // Preferences & Settings
   preferences: UserPreferences;
@@ -237,9 +238,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings.theme]);
 
-  // Check API health once on mount
+  const refreshApiHealth = useCallback(async () => {
+    const status = await checkApiHealth();
+    setApiHealth(status);
+  }, []);
+
+  // Check API health on mount
   useEffect(() => {
-    checkApiHealth().then(setApiHealth);
+    refreshApiHealth();
+  }, [refreshApiHealth]);
+
+  // Smooth Android/browser back button navigation
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const target = (e.state as { route?: AppRoute } | null)?.route;
+      if (target) setRoute(target);
+      else setRoute('home');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   // Sync Supabase Auth session if configured
@@ -340,6 +357,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setRecentlyViewedIds((prev) => [options.recipeId!, ...prev.filter((id) => id !== options.recipeId)].slice(0, 12));
     }
     setRoute(nextRoute);
+    try {
+      if (window.history.state?.route !== nextRoute) {
+        window.history.pushState({ route: nextRoute }, '');
+      }
+    } catch {
+      // ignore in restricted webviews
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -692,6 +716,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateProfile,
     authLoading,
     apiHealth,
+    refreshApiHealth,
     preferences,
     updatePreferences,
     settings,

@@ -91,7 +91,28 @@ export function RecipeGeneratorView() {
     });
     setLoading(false);
     if (error || !recipe) {
-      setAiError(error?.message || 'AI Recipe Generator backend is not configured.');
+      if (error?.code === 'OFFLINE_MODE') {
+        const picked = new Set(selectedIngredients.map((i) => i.toLowerCase()));
+        const best = [...recipes]
+          .filter((r) => {
+            if (diet.toLowerCase() === 'vegetarian' && r.dietType === 'Non-Vegetarian') return false;
+            if (diet.toLowerCase() === 'vegan' && r.dietType !== 'Vegan') return false;
+            return true;
+          })
+          .map((r) => ({
+            recipe: r,
+            score: r.ingredients.filter((ing) => picked.has(ing.name.toLowerCase())).length,
+          }))
+          .sort((a, b) => b.score - a.score)[0]?.recipe;
+        if (best) {
+          setGenerated({ ...best, isAiGenerated: false });
+          setDisplayServings(servings);
+          notify(`Matched "${best.title}" from Curated Library (connect Gemini key for custom AI recipes).`, 'info');
+        }
+        setAiError(error.message);
+        return;
+      }
+      setAiError(error?.message || 'AI Recipe Generator returned an error.');
       return;
     }
     setGenerated(recipe);

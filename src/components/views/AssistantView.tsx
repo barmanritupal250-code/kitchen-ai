@@ -1,16 +1,18 @@
 import React, { useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ChefHat,
   Copy,
   Loader2,
   Send,
+  Settings,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { sendAssistantChatApi } from '../../lib/api';
-import { Button } from '../ui/Shared';
+import { hasPersonalGeminiKey } from '../../lib/directAi';
+import { generateOfflineChefReply } from '../../lib/offlineChef';
+import { Badge, Button } from '../ui/Shared';
 
 const SUGGESTED_QUESTIONS = [
   'What can I cook today with what is in my kitchen?',
@@ -27,15 +29,19 @@ export function AssistantView() {
     addChatMessage,
     clearChat,
     kitchenItems,
+    recipes,
     preferences,
     language,
     apiHealth,
+    navigate,
     notify,
   } = useApp();
 
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const liveReady = Boolean(apiHealth?.aiConfigured || hasPersonalGeminiKey());
 
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
@@ -57,14 +63,23 @@ export function AssistantView() {
     });
     setSending(false);
 
-    if (error || !reply) {
+    if (reply) {
+      addChatMessage({ role: 'assistant', content: reply });
+    } else if (error?.code === 'GEMINI_ERROR' || error?.code === 'AI_ERROR') {
       addChatMessage({
         role: 'assistant',
-        content: error?.message || 'AI Assistant backend is not configured. Add GEMINI_API_KEY on the server to chat live.',
+        content: `Live AI error: ${error.message}`,
         isError: true,
       });
     } else {
-      addChatMessage({ role: 'assistant', content: reply });
+      // Seamless honest fallback: genuinely helpful Offline Kitchen Helper!
+      const helperReply = generateOfflineChefReply({
+        query: trimmed,
+        kitchenItems,
+        recipes,
+        language,
+      });
+      addChatMessage({ role: 'assistant', content: helperReply });
     }
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
@@ -81,31 +96,31 @@ export function AssistantView() {
 
   return (
     <div className="flex h-[calc(100vh-11rem)] min-h-[520px] flex-col gap-4 animate-fade-in lg:h-[calc(100vh-8rem)]">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-forest-950 dark:text-cream-50 sm:text-3xl">
-            AI Cooking Assistant
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-2xl font-bold text-forest-950 dark:text-cream-50 sm:text-3xl">
+              AI Cooking Assistant
+            </h1>
+            <Badge tone={liveReady ? 'green' : 'amber'}>
+              {liveReady ? 'Live Gemini AI' : 'Offline Helper'}
+            </Badge>
+          </div>
           <p className="text-xs text-forest-700/75 dark:text-cream-200/70">
-            Ask about recipes, substitutions, cooking techniques, or pantry ideas.
+            Ask about recipes, substitutions, cooking techniques, or pantry ideas — works offline &amp; live!
           </p>
         </div>
-        {chatMessages.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={clearChat}>
-            <Trash2 size={15} /> Clear Chat
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate('settings')}>
+            <Settings size={14} /> {liveReady ? 'AI Settings' : 'Connect Live AI'}
           </Button>
-        )}
-      </div>
-
-      {!apiHealth?.aiConfigured && (
-        <div className="flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />
-          <span>
-            Live AI server is not connected. Start <code>npm run server</code> with{' '}
-            <code>GEMINI_API_KEY</code> (or <code>OPENAI_API_KEY</code>) to enable real AI replies.
-          </span>
+          {chatMessages.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearChat}>
+              <Trash2 size={15} /> Clear
+            </Button>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Messages Container */}
       <div className="kitchen-card flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
@@ -117,7 +132,8 @@ export function AssistantView() {
             <div>
               <h2 className="font-display text-xl font-bold">How can I help in your kitchen?</h2>
               <p className="mt-1 max-w-md text-xs text-forest-700/75 dark:text-cream-200/70">
-                Your assistant automatically knows your pantry ({kitchenItems.length} items) and dietary preferences.
+                Your assistant reads your pantry ({kitchenItems.length} items) and answers right away.
+                {!liveReady && ' Connect a free Gemini API key in Settings → AI Connection for live conversational AI.'}
               </p>
             </div>
             <div className="grid w-full max-w-2xl gap-2 sm:grid-cols-2">
@@ -135,12 +151,9 @@ export function AssistantView() {
           </div>
         ) : (
           chatMessages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
+            <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`group relative max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap sm:max-w-[75%] ${
+                className={`group relative max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap sm:max-w-[75%] ${
                   msg.role === 'user'
                     ? 'bg-forest-700 text-cream-50 rounded-br-sm'
                     : msg.isError
@@ -176,7 +189,7 @@ export function AssistantView() {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything about cooking, ingredients, or substitutions..."
+          placeholder="Ask anything (e.g. 'aloo se kya banau?' or 'replace cream')..."
           className="flex-1 rounded-2xl border border-cream-300 bg-white px-4 py-3 text-sm shadow-soft focus:border-forest-500 focus:outline-none dark:border-forest-800 dark:bg-forest-900 dark:text-cream-100"
         />
         <Button type="submit" size="lg" disabled={sending || !input.trim()}>

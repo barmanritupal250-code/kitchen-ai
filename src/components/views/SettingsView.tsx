@@ -25,10 +25,12 @@ import {
 import { useApp } from '../../context/AppContext';
 import { LANGUAGE_LABELS } from '../../i18n/translations';
 import { isGoogleAuthEnabled, isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { getLocalAiConfig, saveLocalAiConfig, testGeminiConnection } from '../../lib/directAi';
 import type { Language } from '../../types';
 import { Badge, Button, Modal } from '../ui/Shared';
 
 type SettingsPageId =
+  | 'ai-connection'
   | 'general'
   | 'edit-profile'
   | 'language'
@@ -64,10 +66,18 @@ export function SettingsView() {
     notify,
     navigate,
     apiHealth,
+    refreshApiHealth,
   } = useApp();
 
-  const [activePage, setActivePage] = useState<SettingsPageId>('general');
+  const [activePage, setActivePage] = useState<SettingsPageId>('ai-connection');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+
+  const initialAi = getLocalAiConfig();
+  const [geminiKey, setGeminiKey] = useState(initialAi.geminiApiKey);
+  const [geminiModel, setGeminiModel] = useState(initialAi.geminiModel);
+  const [serverUrl, setServerUrl] = useState(initialAi.serverUrl);
+  const [testingAi, setTestingAi] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [nameInput, setNameInput] = useState(user?.fullName || '');
   const [mobileInput, setMobileInput] = useState(user?.mobileNumber || '');
@@ -80,8 +90,9 @@ export function SettingsView() {
 
   const menu: Array<{ group: string; items: Array<{ id: SettingsPageId; label: string; icon: React.ReactNode; danger?: boolean }> }> = [
     {
-      group: 'Preferences',
+      group: 'AI & Preferences',
       items: [
+        { id: 'ai-connection', label: 'AI Connection (Gemini Key)', icon: <Sparkles size={16} /> },
         { id: 'general', label: 'General Settings', icon: <Sliders size={16} /> },
         { id: 'edit-profile', label: 'Edit Profile', icon: <User size={16} /> },
         { id: 'language', label: 'Language Settings', icon: <Globe size={16} /> },
@@ -172,6 +183,118 @@ export function SettingsView() {
 
   const renderDetail = () => {
     switch (activePage) {
+      case 'ai-connection':
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold">AI Connection</h2>
+              <Badge tone={apiHealth?.aiConfigured ? 'green' : 'amber'}>
+                {apiHealth?.aiConfigured ? `Connected: ${apiHealth.provider}` : 'Offline Helper Active'}
+              </Badge>
+            </div>
+            <p className="text-xs leading-relaxed text-forest-700/80 dark:text-cream-200/75">
+              Connect a <strong>free personal Google Gemini API key</strong> to unlock live AI Food Scanning,
+              custom AI Recipe Generation, and live Hindi/English/Assamese Chef Chat directly on your phone —
+              or enter your own Kitchen AI backend server URL.
+            </p>
+            <div className="space-y-3 rounded-2xl bg-cream-100 p-4 dark:bg-forest-900/70">
+              <div>
+                <label htmlFor="ai-gemini-key" className="text-xs font-semibold">
+                  Personal Google Gemini API Key (optional)
+                </label>
+                <input
+                  id="ai-gemini-key"
+                  type="password"
+                  value={geminiKey}
+                  onChange={(e) => setGeminiKey(e.target.value)}
+                  placeholder="AIza..."
+                  className="mt-1 w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm dark:border-forest-700 dark:bg-forest-950"
+                />
+                <p className="mt-1 text-[11px] text-forest-600/80 dark:text-forest-300">
+                  Get a free key at{' '}
+                  <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                    aistudio.google.com/app/apikey
+                  </a>
+                  . Stored only on this device (never shared).
+                </p>
+              </div>
+              <div>
+                <label htmlFor="ai-gemini-model" className="text-xs font-semibold">Gemini Model</label>
+                <select
+                  id="ai-gemini-model"
+                  value={geminiModel}
+                  onChange={(e) => setGeminiModel(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm dark:border-forest-700 dark:bg-forest-950"
+                >
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+                  <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                  <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ai-server-url" className="text-xs font-semibold">
+                  Or Backend Server URL (for production hosting)
+                </label>
+                <input
+                  id="ai-server-url"
+                  type="url"
+                  value={serverUrl}
+                  onChange={(e) => setServerUrl(e.target.value)}
+                  placeholder="https://your-kitchen-ai-api.example.com"
+                  className="mt-1 w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm dark:border-forest-700 dark:bg-forest-950"
+                />
+              </div>
+              {testResult && (
+                <div className={`rounded-xl p-3 text-xs font-medium ${testResult.ok ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200' : 'bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200'}`}>
+                  {testResult.message}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  onClick={async () => {
+                    saveLocalAiConfig({ geminiApiKey: geminiKey, geminiModel, serverUrl });
+                    await refreshApiHealth();
+                    notify('AI settings saved! All AI screens are updated.', 'success');
+                  }}
+                >
+                  Save &amp; Activate
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={testingAi}
+                  onClick={async () => {
+                    setTestingAi(true);
+                    setTestResult(null);
+                    const res = await testGeminiConnection(geminiKey, geminiModel);
+                    setTestResult(res);
+                    setTestingAi(false);
+                  }}
+                >
+                  {testingAi ? 'Testing...' : 'Test Gemini Key'}
+                </Button>
+                {(geminiKey || serverUrl) && (
+                  <Button
+                    variant="ghost"
+                    onClick={async () => {
+                      setGeminiKey('');
+                      setServerUrl('');
+                      setTestResult(null);
+                      saveLocalAiConfig({ geminiApiKey: '', serverUrl: '' });
+                      await refreshApiHealth();
+                      notify('Cleared AI credentials — switched to Offline Helper.', 'info');
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </div>
+            <p className="text-[11px] opacity-75">
+              Security note: Personal API keys stored in-app are meant only for your own private device testing.
+              For public production deployment, deploy <code>server/index.ts</code> and enter your Server URL above.
+            </p>
+          </div>
+        );
       case 'general':
         return (
           <div className="space-y-4">
