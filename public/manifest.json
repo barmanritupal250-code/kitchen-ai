@@ -1,0 +1,18 @@
+{
+  "name": "Kitchen AI",
+  "short_name": "Kitchen AI",
+  "description": "Your Smart AI Kitchen Assistant — scan ingredients, discover recipes, manage inventory, and plan weekly meals.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1B4332",
+  "theme_color": "#1B4332",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
