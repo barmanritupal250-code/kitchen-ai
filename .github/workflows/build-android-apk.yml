@@ -37,6 +37,13 @@ jobs:
         run: npm ci
 
       - name: Build web bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_ENABLE_GOOGLE_AUTH: ${{ secrets.VITE_ENABLE_GOOGLE_AUTH }}
+          VITE_ENABLE_FACEBOOK_AUTH: ${{ secrets.VITE_ENABLE_FACEBOOK_AUTH }}
+          VITE_ENABLE_PHONE_AUTH: ${{ secrets.VITE_ENABLE_PHONE_AUTH }}
         run: npm run build
 
       - name: Sync Capacitor Android
@@ -49,25 +56,26 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.2.0.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.3.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KitchenAI-APK
-          path: KitchenAI-v1.2.0.apk
+          path: KitchenAI-v1.3.0.apk
 
       - name: Publish Release APK (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: KitchenAI-v1.2.0.apk
+          files: KitchenAI-v1.3.0.apk
           generate_release_notes: true
-          name: Kitchen AI v1.2.0
+          name: Kitchen AI v1.3.0
           body: |
-            ## Kitchen AI v1.2.0 — Android APK
-            Download **KitchenAI-v1.2.0.apk** below and install it on your Android device (Android 6.0+).
+            ## Kitchen AI v1.3.0 — Android APK
+            Download **KitchenAI-v1.3.0.apk** below and install it on your Android device (Android 6.0+).
+            - Added **Google Login**, **Facebook Login**, and **Mobile Number SMS OTP (+91 India)** UI & Supabase flows (requires Supabase keys/secrets for live auth — never fakes OTP or login)
+            - Added Android deep-link callback `com.kitchenai.app://auth/callback`
+            - Includes **"What Can I Cook?" (home ingredient selector + Hindi/English/Assamese cooking videos)**
             - Forest-green & warm cream commercial-grade UI (Light & Dark Mode)
-            - Multilingual: English, Hindi (हिन्दी), Assamese (অসমীয়া)
-            - 11 studio-photographed curated recipes, offline-friendly pantry, meal planner, shopping lists & Smart Cooking Mode
             - AI Food Scanner, Recipe Generator & Cooking Assistant (connect backend `.env` keys for live AI)

@@ -40,6 +40,7 @@ export type AuthScreen =
   | 'welcome'
   | 'login'
   | 'signup'
+  | 'phone-login'
   | 'verify-email'
   | 'forgot-password'
   | 'reset-password';

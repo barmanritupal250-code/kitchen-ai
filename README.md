@@ -82,6 +82,13 @@ Health check: `GET http://localhost:8787/api/health`
    UPDATE public.profiles SET role = 'admin' WHERE email = 'your-email@example.com';
    ```
 
+### 4. Enable Google, Facebook & Mobile OTP Login
+Real OAuth and SMS OTP never run without provider credentials:
+- **Google Login**: Supabase Dashboard → *Authentication → Providers → Google* → add Google Cloud OAuth Client ID & Secret, set redirect URL `com.kitchenai.app://auth/callback`, and set `VITE_ENABLE_GOOGLE_AUTH=true`.
+- **Facebook Login**: Supabase Dashboard → *Authentication → Providers → Facebook* → add Meta App ID & Secret, and set `VITE_ENABLE_FACEBOOK_AUTH=true`.
+- **Mobile OTP (+91 SMS)**: Supabase Dashboard → *Authentication → Providers → Phone* → connect Twilio / MessageBird / Vonage SMS credentials, and set `VITE_ENABLE_PHONE_AUTH=true`.
+- Add the same `VITE_*` variables in **GitHub Repository → Settings → Secrets and variables → Actions** so future APK releases compile with live social & OTP login enabled.
+
 ---
 
 ## Build Android APK

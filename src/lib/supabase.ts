@@ -14,6 +14,20 @@ export const isSupabaseConfigured = Boolean(
 export const isGoogleAuthEnabled =
   isSupabaseConfigured && (import.meta.env.VITE_ENABLE_GOOGLE_AUTH as string | undefined) === 'true';
 
+export const isFacebookAuthEnabled =
+  isSupabaseConfigured && (import.meta.env.VITE_ENABLE_FACEBOOK_AUTH as string | undefined) === 'true';
+
+export const isPhoneAuthEnabled =
+  isSupabaseConfigured && (import.meta.env.VITE_ENABLE_PHONE_AUTH as string | undefined) === 'true';
+
+/** Deep-link redirect URL that works on both Web and Capacitor Android APK */
+export function getOAuthRedirectUrl(): string {
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+  return isCapacitorNative ? 'com.kitchenai.app://auth/callback' : window.location.origin;
+}
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
