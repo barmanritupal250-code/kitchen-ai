@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kitchen-ai-static-v5';
+const CACHE_NAME = 'kitchen-ai-static-v6';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

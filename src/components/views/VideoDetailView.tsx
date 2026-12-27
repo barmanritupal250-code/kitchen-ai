@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -6,23 +6,32 @@ import {
   ChefHat,
   Clock,
   ExternalLink,
+  Loader2,
   Search,
   Share2,
   Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { generateRecipeApi, isAnyLiveAiConfigured } from '../../lib/api';
+import type { Recipe } from '../../types';
 import { Badge, Button, EmptyState } from '../ui/Shared';
 
 export function VideoDetailView() {
   const {
     selectedVideo,
     recipes,
+    language,
+    preferences,
     navigate,
     toggleSaveVideo,
     isVideoSaved,
     openVideoSearch,
+    addCustomRecipe,
     notify,
   } = useApp();
+
+  const [aiCompanion, setAiCompanion] = useState<Recipe | null>(null);
+  const [genLoading, setGenLoading] = useState(false);
 
   const relatedRecipe = useMemo(() => {
     if (!selectedVideo) return null;
@@ -183,59 +192,112 @@ export function VideoDetailView() {
         </div>
       </div>
 
-      {/* Related Recipe From Kitchen AI Library */}
-      {relatedRecipe && (
-        <section className="kitchen-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <Badge tone="green">Related Recipe</Badge>
-              <h2 className="mt-1 font-display text-xl font-bold text-forest-950 dark:text-cream-50">
-                {relatedRecipe.title}
-              </h2>
-              <p className="text-xs text-forest-600/80 dark:text-forest-300">
-                {relatedRecipe.cuisine} · {relatedRecipe.prepTimeMin + relatedRecipe.cookTimeMin} min · {relatedRecipe.difficulty}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => navigate('cooking', { recipeId: relatedRecipe.id })}>
-                <ChefHat size={14} /> Smart Cooking
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => navigate('recipe-detail', { recipeId: relatedRecipe.id })}>
-                Full Recipe
-              </Button>
-            </div>
-          </div>
+      {/* Related Recipe From Kitchen AI Library (or Optional AI Companion) */}
+      {(relatedRecipe || aiCompanion) ? (
+        (() => {
+          const rec = relatedRecipe || aiCompanion!;
+          return (
+            <section className="kitchen-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <Badge tone="green">{relatedRecipe ? 'Related Recipe' : 'AI Generated Recipe Guide'}</Badge>
+                  <h2 className="mt-1 font-display text-xl font-bold text-forest-950 dark:text-cream-50">
+                    {rec.title}
+                  </h2>
+                  <p className="text-xs text-forest-600/80 dark:text-forest-300">
+                    {rec.cuisine} · {rec.prepTimeMin + rec.cookTimeMin} min · {rec.difficulty}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => navigate('cooking', { recipeId: rec.id })}>
+                    <ChefHat size={14} /> Smart Cooking
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => navigate('recipe-detail', { recipeId: rec.id })}>
+                    Full Recipe
+                  </Button>
+                </div>
+              </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
-                Ingredients ({relatedRecipe.ingredients.length})
-              </h3>
-              <ul className="space-y-1 text-xs text-forest-800 dark:text-cream-200">
-                {relatedRecipe.ingredients.map((ing) => (
-                  <li key={ing.name} className="flex justify-between border-b border-cream-200/70 py-1 dark:border-forest-800">
-                    <span>{ing.name}</span>
-                    <span className="font-semibold">{ing.quantity} {ing.unit}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
-                Cooking Steps
-              </h3>
-              <ol className="space-y-2 text-xs text-forest-800 dark:text-cream-200">
-                {relatedRecipe.steps.slice(0, 5).map((st) => (
-                  <li key={st.stepNumber} className="flex gap-2">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest-700 text-[10px] font-bold text-cream-50">
-                      {st.stepNumber}
-                    </span>
-                    <span>{st.instruction}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
+                    Ingredients ({rec.ingredients.length})
+                  </h3>
+                  <ul className="space-y-1 text-xs text-forest-800 dark:text-cream-200">
+                    {rec.ingredients.map((ing) => (
+                      <li key={ing.name} className="flex justify-between border-b border-cream-200/70 py-1 dark:border-forest-800">
+                        <span>{ing.name}</span>
+                        <span className="font-semibold">{ing.quantity} {ing.unit}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
+                    Cooking Steps
+                  </h3>
+                  <ol className="space-y-2 text-xs text-forest-800 dark:text-cream-200">
+                    {rec.steps.map((st) => (
+                      <li key={st.stepNumber} className="flex gap-2">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest-700 text-[10px] font-bold text-cream-50">
+                          {st.stepNumber}
+                        </span>
+                        <span>{st.instruction}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            </section>
+          );
+        })()
+      ) : (
+        <section className="kitchen-card p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-display text-base font-bold text-forest-950 dark:text-cream-50">
+              Want Ingredients &amp; Step-by-Step Instructions Under This Video?
+            </h3>
+            <p className="text-xs text-forest-600/80 dark:text-forest-300">
+              {isAnyLiveAiConfigured()
+                ? 'Generate a structured recipe guide matching this video using your connected AI.'
+                : 'Connect a Gemini API key or backend server in Settings → AI Connection to generate live recipe guides.'}
+            </p>
           </div>
+          {isAnyLiveAiConfigured() ? (
+            <Button
+              size="sm"
+              disabled={genLoading}
+              onClick={async () => {
+                setGenLoading(true);
+                const res = await generateRecipeApi({
+                  ingredients: [similarQuery],
+                  cuisine: 'Indian',
+                  mealType: 'Dinner',
+                  maxMinutes: 45,
+                  difficulty: 'Easy',
+                  diet: preferences.dietPreference,
+                  allergies: preferences.allergies,
+                  servings: preferences.householdSize || 2,
+                  language,
+                });
+                setGenLoading(false);
+                if (res.recipe) {
+                  addCustomRecipe(res.recipe);
+                  setAiCompanion(res.recipe);
+                  notify('Recipe guide ready below video!', 'success');
+                } else {
+                  notify(res.error?.message || 'Could not generate recipe guide.', 'error');
+                }
+              }}
+            >
+              {genLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              Generate Recipe Guide
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={() => navigate('settings')}>
+              Configure AI Key
+            </Button>
+          )}
         </section>
       )}
     </div>

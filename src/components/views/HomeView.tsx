@@ -40,6 +40,7 @@ export function HomeView() {
   } = useApp();
 
   const [mealFilter, setMealFilter] = useState<'All' | 'Breakfast' | 'Lunch' | 'Dinner'>('All');
+  const [dishQuery, setDishQuery] = useState('');
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -168,13 +169,29 @@ export function HomeView() {
               </div>
             </div>
             <div>
-              <Button
-                variant="saffron"
-                className="w-full sm:w-auto shadow-soft"
-                onClick={() => navigate('video-finder')}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (dishQuery.trim()) openVideoSearch(dishQuery.trim());
+                  else navigate('video-finder');
+                }}
+                className="flex flex-col gap-2 sm:flex-row"
               >
-                Find Cooking Videos <ArrowRight size={16} />
-              </Button>
+                <div className="relative flex-1">
+                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-forest-600" />
+                  <input
+                    type="search"
+                    value={dishQuery}
+                    onChange={(e) => setDishQuery(e.target.value)}
+                    placeholder="Search Biryani, Momos, Paneer..."
+                    aria-label="Search dish for cooking videos"
+                    className="w-full rounded-xl border-0 bg-white py-2.5 pl-9 pr-3 text-xs font-medium text-forest-950 placeholder:text-forest-500/70 focus:outline-none focus:ring-2 focus:ring-saffron-400"
+                  />
+                </div>
+                <Button type="submit" variant="saffron" className="shrink-0 shadow-soft">
+                  Search Videos <ArrowRight size={15} />
+                </Button>
+              </form>
             </div>
           </div>
         </div>

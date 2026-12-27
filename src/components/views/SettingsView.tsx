@@ -499,7 +499,7 @@ export function SettingsView() {
         return (
           <div className="space-y-3 text-sm leading-relaxed">
             <h2 className="font-display text-2xl font-bold">About Kitchen AI</h2>
-            <p><strong>Kitchen AI v1.7.1</strong> — Your Smart Kitchen Assistant.</p>
+            <p><strong>Kitchen AI v1.8.0</strong> — Your Smart Kitchen Assistant.</p>
             <p>Built with React, TypeScript, Tailwind CSS, Supabase PostgreSQL (RLS), Capacitor Android, PWA Service Worker, and server-side Gemini/OpenAI integration.</p>
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge tone="green">English · हिन्दी · অসমীয়া</Badge>

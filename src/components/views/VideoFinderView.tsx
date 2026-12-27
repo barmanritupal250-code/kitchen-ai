@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
+  ChefHat,
   Clock,
   ExternalLink,
   Film,
@@ -12,6 +13,7 @@ import {
   Play,
   Search,
   Share2,
+  ShoppingCart,
   Sparkles,
   Trash2,
   Tv,
@@ -56,8 +58,27 @@ const LANG_OPTIONS: Array<{ id: VideoLanguageFilter; label: string }> = [
   { id: 'other', label: 'Other' },
 ];
 
+const HINDI_DISH_ALIASES: Record<string, string> = {
+  'बिरयानी': 'biryani',
+  'चिकन': 'chicken',
+  'चिकन करी': 'chicken',
+  'पनीर': 'paneer',
+  'पनीर मसाला': 'paneer',
+  'दाल': 'dal',
+  'डोसा': 'dosa',
+  'पोहा': 'poha',
+  'पास्ता': 'pasta',
+  'पालक': 'palak',
+  'मछली': 'masor tenga',
+  'चाउमीन': 'noodles',
+  'मोमोज': 'momos',
+  'केक': 'cake',
+};
+
 export function VideoFinderView() {
   const {
+    recipes,
+    addMissingIngredientsToList,
     language,
     navigate,
     pendingVideoQuery,
@@ -631,6 +652,88 @@ export function VideoFinderView() {
           </div>
         </section>
       )}
+
+      {/* Matching Recipe Companion: Ingredients & Step-by-Step Cooking Method right under videos */}
+      {(() => {
+        const raw = (activeQuery || queryInput || '').trim().toLowerCase();
+        if (!raw) return null;
+        const normalized = HINDI_DISH_ALIASES[raw] || raw;
+        const tokens = normalized.split(/\s+/).filter((t) => t.length > 2);
+        const matched = recipes.find((r) => {
+          const hay = `${r.title} ${r.cuisine} ${r.tags.join(' ')}`.toLowerCase();
+          return hay.includes(normalized) || (tokens.length > 0 && tokens.some((t) => hay.includes(t)));
+        });
+        if (!matched) return null;
+        return (
+          <section className="kitchen-card p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src={matched.imageUrl}
+                  alt={matched.title}
+                  className="h-16 w-16 shrink-0 rounded-2xl object-cover"
+                />
+                <div>
+                  <Badge tone="green">Recipe Guide · {matched.cuisine}</Badge>
+                  <h3 className="mt-1 font-display text-lg font-bold text-forest-950 dark:text-cream-50">
+                    {matched.title} — Ingredients &amp; Method
+                  </h3>
+                  <p className="text-xs text-forest-600/80 dark:text-forest-300">
+                    Prep {matched.prepTimeMin}m · Cook {matched.cookTimeMin}m · {matched.difficulty} · {matched.servings} servings
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => navigate('cooking', { recipeId: matched.id })}>
+                  <ChefHat size={13} /> Smart Cooking
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => addMissingIngredientsToList(matched)}>
+                  <ShoppingCart size={13} /> Add Missing
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => navigate('recipe-detail', { recipeId: matched.id })}>
+                  Full Recipe
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2 border-t border-cream-200 pt-4 dark:border-forest-800">
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
+                  Ingredients ({matched.ingredients.length})
+                </h4>
+                <ul className="space-y-1 text-xs">
+                  {matched.ingredients.map((ing) => (
+                    <li
+                      key={ing.name}
+                      className="flex justify-between border-b border-cream-200/70 py-1 dark:border-forest-800"
+                    >
+                      <span>{ing.name}</span>
+                      <span className="font-semibold text-forest-800 dark:text-cream-100">
+                        {ing.quantity} {ing.unit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-forest-700 dark:text-saffron-400">
+                  Step-by-Step Cooking Instructions
+                </h4>
+                <ol className="space-y-2 text-xs leading-relaxed">
+                  {matched.steps.map((st) => (
+                    <li key={st.stepNumber} className="flex gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest-700 text-[10px] font-bold text-cream-50">
+                        {st.stepNumber}
+                      </span>
+                      <span>{st.instruction}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Recently Watched Videos */}
       {recentlyWatchedVideos.length > 0 && (
