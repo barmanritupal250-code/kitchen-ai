@@ -4,12 +4,15 @@ import type {
   AppRoute,
   ChatMessage,
   CookingHistoryEntry,
+  CookingVideo,
+  IngredientSelectionPreset,
   KitchenItem,
   Language,
   MealPlanEntry,
   Recipe,
   RecipeReview,
   ScanRecord,
+  SelectedIngredientEntry,
   ShoppingList,
   ShoppingListItem,
   SupportTicket,
@@ -17,6 +20,10 @@ import type {
   UserPreferences,
   UserProfile,
   UserSettings,
+  VideoLanguageFilter,
+  VideoPreferences,
+  VideoSearchHistoryItem,
+  VideoSourceFilter,
 } from '../types';
 import { CURATED_RECIPES } from '../data/recipes';
 import {
@@ -119,6 +126,31 @@ interface AppContextValue {
   addSearchHistory: (q: string) => void;
   clearSearchHistory: () => void;
 
+  // Cooking Video Finder & History
+  selectedVideo: CookingVideo | null;
+  pendingVideoQuery: string;
+  setPendingVideoQuery: (q: string) => void;
+  openVideoSearch: (query: string) => void;
+  openVideoDetail: (video: CookingVideo) => void;
+  videoSearchHistory: VideoSearchHistoryItem[];
+  addVideoSearchHistory: (query: string, language: VideoLanguageFilter, sourceFilter: VideoSourceFilter, resultCount: number) => void;
+  clearVideoSearchHistory: () => void;
+  savedVideos: CookingVideo[];
+  toggleSaveVideo: (video: CookingVideo) => void;
+  isVideoSaved: (videoId: string, source?: string) => boolean;
+  recentlyWatchedVideos: CookingVideo[];
+  clearRecentlyWatchedVideos: () => void;
+  videoPreferences: VideoPreferences;
+  updateVideoPreferences: (patch: Partial<VideoPreferences>) => void;
+
+  // Ingredient Selections & Recently Searched Ingredients
+  recentIngredientSearches: string[][];
+  addRecentIngredientSearch: (items: string[]) => void;
+  clearRecentIngredientSearches: () => void;
+  savedIngredientSelections: IngredientSelectionPreset[];
+  saveIngredientSelection: (label: string, items: SelectedIngredientEntry[]) => void;
+  deleteIngredientSelection: (id: string) => void;
+
   // Chat Assistant
   chatMessages: ChatMessage[];
   addChatMessage: (msg: Omit<ChatMessage, 'id' | 'createdAt'>) => void;
@@ -190,6 +222,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchHistory, setSearchHistory] = useState<string[]>(() =>
     loadLocal('search_history', ['Butter Chicken', 'Masor Tenga', 'Paneer', 'Quick Dinner']),
   );
+  const [selectedVideo, setSelectedVideo] = useState<CookingVideo | null>(() => loadLocal('selected_video', null));
+  const [pendingVideoQuery, setPendingVideoQuery] = useState('');
+  const [videoSearchHistory, setVideoSearchHistory] = useState<VideoSearchHistoryItem[]>(() =>
+    loadLocal('video_search_history', []),
+  );
+  const [savedVideos, setSavedVideos] = useState<CookingVideo[]>(() => loadLocal('saved_videos', []));
+  const [recentlyWatchedVideos, setRecentlyWatchedVideos] = useState<CookingVideo[]>(() =>
+    loadLocal('recently_watched_videos', []),
+  );
+  const [videoPreferences, setVideoPreferences] = useState<VideoPreferences>(() =>
+    loadLocal('video_preferences', {
+      preferredLanguage: 'all',
+      preferredDuration: 'any',
+      beginnerFriendlyOnly: false,
+      quickCookingOnly: false,
+    }),
+  );
+  const [recentIngredientSearches, setRecentIngredientSearches] = useState<string[][]>(() =>
+    loadLocal('recent_ingredient_searches', []),
+  );
+  const [savedIngredientSelections, setSavedIngredientSelections] = useState<IngredientSelectionPreset[]>(() =>
+    loadLocal('saved_ingredient_selections', []),
+  );
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => loadLocal('chat', []));
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     loadLocal('notifications', INITIAL_NOTIFICATIONS),
@@ -222,6 +277,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => saveLocal('shopping_items', shoppingItems), [shoppingItems]);
   useEffect(() => saveLocal('shopping_history', shoppingHistory), [shoppingHistory]);
   useEffect(() => saveLocal('search_history', searchHistory), [searchHistory]);
+  useEffect(() => saveLocal('selected_video', selectedVideo), [selectedVideo]);
+  useEffect(() => saveLocal('video_search_history', videoSearchHistory), [videoSearchHistory]);
+  useEffect(() => saveLocal('saved_videos', savedVideos), [savedVideos]);
+  useEffect(() => saveLocal('recently_watched_videos', recentlyWatchedVideos), [recentlyWatchedVideos]);
+  useEffect(() => saveLocal('video_preferences', videoPreferences), [videoPreferences]);
+  useEffect(() => saveLocal('recent_ingredient_searches', recentIngredientSearches), [recentIngredientSearches]);
+  useEffect(() => saveLocal('saved_ingredient_selections', savedIngredientSelections), [savedIngredientSelections]);
   useEffect(() => {
     if (settings.saveChatHistory) saveLocal('chat', chatMessages);
   }, [chatMessages, settings.saveChatHistory]);
@@ -629,6 +691,113 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify('Search history cleared', 'info');
   }, [notify]);
 
+  const openVideoSearch = useCallback((query: string) => {
+    setPendingVideoQuery(query.trim());
+    setRoute('video-finder');
+    window.history.pushState({ route: 'video-finder' }, '', '#video-finder');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openVideoDetail = useCallback((video: CookingVideo) => {
+    const stamped = { ...video, watchedAt: new Date().toISOString() };
+    setSelectedVideo(stamped);
+    setRecentlyWatchedVideos((prev) =>
+      [stamped, ...prev.filter((v) => !(v.id === video.id && v.source === video.source))].slice(0, 24),
+    );
+    setRoute('video-detail');
+    window.history.pushState({ route: 'video-detail' }, '', '#video-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const addVideoSearchHistory = useCallback(
+    (query: string, language: VideoLanguageFilter, sourceFilter: VideoSourceFilter, resultCount: number) => {
+      const cleaned = query.trim();
+      if (!cleaned) return;
+      const entry: VideoSearchHistoryItem = {
+        id: `vsh-${Date.now()}`,
+        query: cleaned,
+        language,
+        sourceFilter,
+        resultCount,
+        searchedAt: new Date().toISOString(),
+      };
+      setVideoSearchHistory((prev) =>
+        [entry, ...prev.filter((x) => x.query.toLowerCase() !== cleaned.toLowerCase())].slice(0, 16),
+      );
+    },
+    [],
+  );
+
+  const clearVideoSearchHistory = useCallback(() => {
+    setVideoSearchHistory([]);
+    notify('Video search history cleared', 'info');
+  }, [notify]);
+
+  const isVideoSaved = useCallback(
+    (videoId: string, source = 'YouTube') =>
+      savedVideos.some((v) => v.id === videoId && (v.source || 'YouTube') === source),
+    [savedVideos],
+  );
+
+  const toggleSaveVideo = useCallback(
+    (video: CookingVideo) => {
+      const src = video.source || 'YouTube';
+      setSavedVideos((prev) => {
+        const exists = prev.some((v) => v.id === video.id && (v.source || 'YouTube') === src);
+        if (exists) {
+          notify('Removed from Saved Videos', 'info');
+          return prev.filter((v) => !(v.id === video.id && (v.source || 'YouTube') === src));
+        }
+        notify('Saved to Video Favorites!', 'success');
+        return [{ ...video, source: src }, ...prev].slice(0, 50);
+      });
+    },
+    [notify],
+  );
+
+  const clearRecentlyWatchedVideos = useCallback(() => {
+    setRecentlyWatchedVideos([]);
+    notify('Watched video history cleared', 'info');
+  }, [notify]);
+
+  const updateVideoPreferences = useCallback((patch: Partial<VideoPreferences>) => {
+    setVideoPreferences((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const addRecentIngredientSearch = useCallback((items: string[]) => {
+    const cleaned = items.map((s) => s.trim()).filter(Boolean).slice(0, 10);
+    if (!cleaned.length) return;
+    const key = cleaned.map((s) => s.toLowerCase()).sort().join('|');
+    setRecentIngredientSearches((prev) =>
+      [cleaned, ...prev.filter((arr) => arr.map((s) => s.toLowerCase()).sort().join('|') !== key)].slice(0, 8),
+    );
+  }, []);
+
+  const clearRecentIngredientSearches = useCallback(() => {
+    setRecentIngredientSearches([]);
+    notify('Recent ingredient searches cleared', 'info');
+  }, [notify]);
+
+  const saveIngredientSelection = useCallback(
+    (label: string, items: SelectedIngredientEntry[]) => {
+      if (!items.length) return;
+      const preset: IngredientSelectionPreset = {
+        id: `sel-${Date.now()}`,
+        label: label.trim() || `Basket (${items.length} items)`,
+        items,
+        createdAt: new Date().toISOString(),
+      };
+      setSavedIngredientSelections((prev) => [preset, ...prev].slice(0, 12));
+      notify(`Saved "${preset.label}"`, 'success');
+    },
+    [notify],
+  );
+
+  const deleteIngredientSelection = useCallback((id: string) => {
+    setSavedIngredientSelections((prev) => prev.filter((p) => p.id !== id));
+    notify('Saved selection removed', 'info');
+  }, [notify]);
+
   const addChatMessage = useCallback((msg: Omit<ChatMessage, 'id' | 'createdAt'>) => {
     setChatMessages((prev) => [
       ...prev,
@@ -688,6 +857,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         settings,
         kitchenItems,
         favoriteIds,
+        savedVideos,
+        recentlyWatchedVideos,
+        videoSearchHistory,
+        savedIngredientSelections,
         mealPlan,
         shoppingLists,
         shoppingItems,
@@ -697,7 +870,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       null,
       2,
     );
-  }, [user, preferences, settings, kitchenItems, favoriteIds, mealPlan, shoppingLists, shoppingItems, cookingHistory, customRecipes]);
+  }, [
+    user,
+    preferences,
+    settings,
+    kitchenItems,
+    favoriteIds,
+    savedVideos,
+    recentlyWatchedVideos,
+    videoSearchHistory,
+    savedIngredientSelections,
+    mealPlan,
+    shoppingLists,
+    shoppingItems,
+    cookingHistory,
+    customRecipes,
+  ]);
 
   const t = translations[settings.language] || translations.en;
 
@@ -766,6 +954,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     searchHistory,
     addSearchHistory,
     clearSearchHistory,
+    selectedVideo,
+    pendingVideoQuery,
+    setPendingVideoQuery,
+    openVideoSearch,
+    openVideoDetail,
+    videoSearchHistory,
+    addVideoSearchHistory,
+    clearVideoSearchHistory,
+    savedVideos,
+    toggleSaveVideo,
+    isVideoSaved,
+    recentlyWatchedVideos,
+    clearRecentlyWatchedVideos,
+    videoPreferences,
+    updateVideoPreferences,
+    recentIngredientSearches,
+    addRecentIngredientSearch,
+    clearRecentIngredientSearches,
+    savedIngredientSelections,
+    saveIngredientSelection,
+    deleteIngredientSelection,
     chatMessages,
     addChatMessage,
     clearChat,

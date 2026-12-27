@@ -263,19 +263,51 @@ export interface CookingVideoItem {
   channel: string;
   thumbnailUrl: string;
   publishedAt: string;
-  embedUrl: string;
+  duration?: string;
+  durationSeconds?: number;
+  language?: string;
+  source?: 'YouTube' | 'Web' | 'Other';
+  description?: string;
+  isEmbeddable?: boolean;
+  embedUrl?: string;
   watchUrl: string;
 }
 
-export function buildYouTubeSearchUrl(query: string, lang: Language = 'en'): string {
-  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+export interface VideoSearchOptions {
+  duration?: 'any' | 'short' | 'medium' | 'long';
+  source?: 'all' | 'youtube' | 'web';
+  pageToken?: string;
+  maxResults?: number;
+  style?: 'any' | 'beginner' | 'quick';
+}
+
+export interface VideoSearchResponse {
+  videos?: CookingVideoItem[];
+  nextPageToken?: string;
+  youtubeSearchUrl: string;
+  youtubeConfigured?: boolean;
+  webVideoConfigured?: boolean;
+  cached?: boolean;
+  error?: ApiError;
+}
+
+const clientVideoCache = new Map<string, { res: VideoSearchResponse; expiresAt: number }>();
+
+export function isAnyVideoApiConfigured(): boolean {
+  return Boolean(getActiveApiBase() || hasPersonalYoutubeKey());
+}
+
+export function buildYouTubeSearchUrl(query: string, lang: string = 'en'): string {
+  const suffix =
+    lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : lang === 'all' ? 'recipe' : 'recipe';
   const cleaned = query.trim();
   const full = cleaned.toLowerCase().includes('recipe') ? cleaned : `${cleaned} ${suffix}`;
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(full)}`;
 }
 
-export function buildInternetVideoLinks(query: string, lang: Language = 'en') {
-  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+export function buildInternetVideoLinks(query: string, lang: string = 'en') {
+  const suffix =
+    lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
   const cleaned = query.trim();
   const full = cleaned.toLowerCase().includes('recipe') ? cleaned : `${cleaned} ${suffix}`;
   return {
@@ -289,28 +321,69 @@ export function buildInternetVideoLinks(query: string, lang: Language = 'en') {
 
 export async function searchCookingVideosApi(
   query: string,
-  lang: Language = 'en',
-): Promise<{ videos?: CookingVideoItem[]; youtubeSearchUrl: string; error?: ApiError }> {
+  lang: string = 'en',
+  options?: VideoSearchOptions,
+): Promise<VideoSearchResponse> {
   const youtubeSearchUrl = buildYouTubeSearchUrl(query, lang);
-  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
-  const fullQuery = query.toLowerCase().includes('recipe') ? query : `${query} ${suffix}`;
-  const base = getActiveApiBase();
+  const langSuffix =
+    lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : lang === 'other' ? 'cooking recipe' : 'recipe';
+  const styleSuffix =
+    options?.style === 'beginner'
+      ? ' easy for beginners'
+      : options?.style === 'quick'
+        ? ' quick 15 minute'
+        : '';
+  const cleaned = query.trim();
+  const fullQuery = `${cleaned.toLowerCase().includes('recipe') ? cleaned : `${cleaned} ${langSuffix}`}${styleSuffix}`.trim();
 
+  const duration = options?.duration || 'any';
+  const source = options?.source || 'all';
+  const pageToken = options?.pageToken || '';
+  const maxResults = options?.maxResults || 12;
+
+  const cacheKey = `${fullQuery.toLowerCase()}|${lang}|${duration}|${source}|${pageToken}|${maxResults}`;
+  const cached = clientVideoCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { ...cached.res, cached: true };
+  }
+
+  const base = getActiveApiBase();
   if (base) {
     try {
-      const res = await fetch(
-        `${base}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
-      );
+      const url = new URL(`${base}/api/videos/search`);
+      url.searchParams.set('q', fullQuery);
+      url.searchParams.set('lang', lang);
+      url.searchParams.set('duration', duration);
+      url.searchParams.set('source', source);
+      url.searchParams.set('maxResults', String(maxResults));
+      if (pageToken) url.searchParams.set('pageToken', pageToken);
+
+      const res = await fetch(url.toString());
       const json = await res.json();
       if (res.ok && Array.isArray(json.videos)) {
-        return { videos: json.videos, youtubeSearchUrl };
+        const result: VideoSearchResponse = {
+          videos: json.videos as CookingVideoItem[],
+          nextPageToken: json.nextPageToken,
+          youtubeSearchUrl,
+          youtubeConfigured: json.youtubeConfigured,
+          webVideoConfigured: json.webVideoConfigured,
+          cached: json.cached,
+        };
+        if (result.videos && result.videos.length > 0) {
+          clientVideoCache.set(cacheKey, { res: result, expiresAt: Date.now() + 5 * 60_000 });
+        }
+        return result;
       }
       if (!hasPersonalYoutubeKey()) {
         return {
           youtubeSearchUrl: json.youtubeSearchUrl || youtubeSearchUrl,
+          youtubeConfigured: json.youtubeConfigured ?? false,
+          webVideoConfigured: json.webVideoConfigured ?? false,
           error: {
-            code: json.error || 'OFFLINE_MODE',
-            message: 'Tap any platform below (YouTube, Shorts, Google Videos, Instagram Reels, Facebook) to watch real cooking videos!',
+            code: json.error || 'VIDEO_API_UNAVAILABLE',
+            message:
+              json.message ||
+              'Connect YouTube Data API v3 on the server (or in Settings → AI Connection) for live in-app video results.',
           },
         };
       }
@@ -318,22 +391,40 @@ export async function searchCookingVideosApi(
       if (!hasPersonalYoutubeKey()) {
         return {
           youtubeSearchUrl,
+          youtubeConfigured: false,
+          webVideoConfigured: false,
           error: {
             code: 'OFFLINE_MODE',
-            message: 'Tap any platform below to watch real videos across the internet, or add a free YouTube API key in Settings → AI Connection for in-app playback.',
+            message:
+              'Backend video API is unreachable right now. Add a YouTube Data API v3 key in Settings → AI Connection or open direct search links below.',
           },
         };
       }
     }
   }
 
-  if (hasPersonalYoutubeKey()) {
+  if (hasPersonalYoutubeKey() && (source === 'all' || source === 'youtube')) {
     try {
-      const videos = await directYoutubeSearch(fullQuery, lang, 12);
-      return { videos, youtubeSearchUrl };
+      const { videos, nextPageToken } = await directYoutubeSearch(fullQuery, lang, maxResults, {
+        duration,
+        pageToken: pageToken || undefined,
+      });
+      const result: VideoSearchResponse = {
+        videos,
+        nextPageToken,
+        youtubeSearchUrl,
+        youtubeConfigured: true,
+        webVideoConfigured: false,
+      };
+      if (videos.length > 0) {
+        clientVideoCache.set(cacheKey, { res: result, expiresAt: Date.now() + 5 * 60_000 });
+      }
+      return result;
     } catch (err) {
       return {
         youtubeSearchUrl,
+        youtubeConfigured: true,
+        webVideoConfigured: false,
         error: {
           code: 'YOUTUBE_ERROR',
           message: err instanceof Error ? err.message : 'YouTube API request failed.',
@@ -344,9 +435,12 @@ export async function searchCookingVideosApi(
 
   return {
     youtubeSearchUrl,
+    youtubeConfigured: hasPersonalYoutubeKey(),
+    webVideoConfigured: false,
     error: {
-      code: 'OFFLINE_MODE',
-      message: 'Tap any platform below (YouTube, Shorts, Google Videos, Instagram Reels, Facebook) to search the whole internet — or add a YouTube Data API key in Settings → AI Connection for in-app video playback!',
+      code: 'VIDEO_API_NOT_CONFIGURED',
+      message:
+        'Live in-app video search requires a YouTube Data API v3 key (server .env or Settings → AI Connection). Until configured, use the real external search links below — no fake videos are shown.',
     },
   };
 }

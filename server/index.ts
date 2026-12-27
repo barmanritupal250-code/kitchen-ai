@@ -23,6 +23,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
+const BRAVE_SEARCH_API_KEY = process.env.BRAVE_SEARCH_API_KEY || '';
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost,capacitor://localhost')
@@ -32,9 +33,30 @@ const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://
 
 const RATE_WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000);
 const RATE_MAX = Number(process.env.RATE_LIMIT_MAX_REQUESTS || 30);
+const VIDEO_CACHE_TTL_MS = Number(process.env.VIDEO_CACHE_TTL_MS || 10 * 60_000);
 const MAX_BODY_BYTES = 8 * 1024 * 1024; // 8 MB for base64 food images
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const videoCache = new Map<string, { payload: unknown; expiresAt: number }>();
+
+function formatIsoDuration(iso?: string): { text: string; seconds: number } {
+  if (!iso) return { text: '', seconds: 0 };
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(iso);
+  if (!m) return { text: '', seconds: 0 };
+  const h = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const sec = Number(m[3] || 0);
+  const total = h * 3600 + min * 60 + sec;
+  const text =
+    h > 0
+      ? `${h}:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+      : `${min}:${String(sec).padStart(2, '0')}`;
+  return { text, seconds: total };
+}
+
+function isKeySet(key: string): boolean {
+  return Boolean(key && !key.startsWith('YOUR_') && key.length > 10);
+}
 
 function checkRateLimit(key: string): boolean {
   const now = Date.now();
@@ -197,70 +219,209 @@ const server = http.createServer(async (req, res) => {
       service: 'kitchen-ai-api',
       aiConfigured: isAiConfigured(),
       provider: isAiConfigured() ? AI_PROVIDER : null,
-      youtubeConfigured: Boolean(YOUTUBE_API_KEY && !YOUTUBE_API_KEY.startsWith('YOUR_')),
+      youtubeConfigured: isKeySet(YOUTUBE_API_KEY),
+      webVideoConfigured: isKeySet(BRAVE_SEARCH_API_KEY),
       supabaseAuthConfigured: Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('YOUR_')),
       timestamp: new Date().toISOString(),
     }, origin);
     return;
   }
 
-  // Real YouTube cooking video search (optional server-side YOUTUBE_API_KEY)
+  // Real Cooking Video Search (YouTube Data API v3 + optional Brave Web Video Search)
   if (req.method === 'GET' && urlPath === '/api/videos/search') {
+    const ip = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!checkRateLimit(`video:${ip}`)) {
+      sendJson(res, 429, { error: 'RATE_LIMITED', message: 'Too many video searches. Please wait a minute and try again.' }, origin);
+      return;
+    }
+
     const parsedUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
-    const query = (parsedUrl.searchParams.get('q') || '').trim().slice(0, 120);
-    const lang = (parsedUrl.searchParams.get('lang') || 'en').slice(0, 5);
+    const query = (parsedUrl.searchParams.get('q') || '').trim().slice(0, 140);
+    const lang = (parsedUrl.searchParams.get('lang') || 'all').slice(0, 8);
+    const duration = (parsedUrl.searchParams.get('duration') || 'any').slice(0, 10);
+    const sourceFilter = (parsedUrl.searchParams.get('source') || 'all').slice(0, 10);
+    const pageToken = (parsedUrl.searchParams.get('pageToken') || '').trim().slice(0, 100);
+    const maxResults = Math.min(20, Math.max(1, Number(parsedUrl.searchParams.get('maxResults') || 12)));
+
     if (!query) {
-      sendJson(res, 400, { error: 'MISSING_QUERY', message: 'Provide a recipe or ingredient query (?q=...).' }, origin);
+      sendJson(res, 400, { error: 'MISSING_QUERY', message: 'Provide a recipe, cuisine, or ingredient query (?q=...).' }, origin);
       return;
     }
-    if (!YOUTUBE_API_KEY || YOUTUBE_API_KEY.startsWith('YOUR_')) {
+
+    const hasYt = isKeySet(YOUTUBE_API_KEY);
+    const hasWeb = isKeySet(BRAVE_SEARCH_API_KEY);
+
+    if (!hasYt && !hasWeb) {
       sendJson(res, 503, {
-        error: 'YOUTUBE_NOT_CONFIGURED',
-        message: 'Set YOUTUBE_API_KEY on the server to enable embedded cooking videos directly inside Kitchen AI.',
+        error: 'VIDEO_PROVIDERS_NOT_CONFIGURED',
+        message: 'Set YOUTUBE_API_KEY (and optionally BRAVE_SEARCH_API_KEY) on the server to enable live in-app cooking video search.',
+        youtubeConfigured: false,
+        webVideoConfigured: false,
         youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
       }, origin);
       return;
     }
-    try {
-      const ytUrl = new URL('https://www.googleapis.com/youtube/v3/search');
-      ytUrl.searchParams.set('part', 'snippet');
-      ytUrl.searchParams.set('type', 'video');
-      ytUrl.searchParams.set('maxResults', '8');
-      ytUrl.searchParams.set('videoEmbeddable', 'true');
-      ytUrl.searchParams.set('safeSearch', 'strict');
-      ytUrl.searchParams.set('q', query);
-      if (['en', 'hi', 'as'].includes(lang)) ytUrl.searchParams.set('relevanceLanguage', lang);
-      ytUrl.searchParams.set('key', YOUTUBE_API_KEY);
-      const ytRes = await fetch(ytUrl.toString());
-      if (!ytRes.ok) {
-        throw new Error(`YOUTUBE_HTTP_${ytRes.status}`);
-      }
-      const ytJson = (await ytRes.json()) as {
-        items?: Array<{
-          id?: { videoId?: string };
-          snippet?: { title?: string; channelTitle?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string } }; publishedAt?: string };
-        }>;
-      };
-      const videos = (ytJson.items || [])
-        .filter((it) => it.id?.videoId)
-        .map((it) => ({
-          id: it.id!.videoId!,
-          title: it.snippet?.title || 'Cooking Video',
-          channel: it.snippet?.channelTitle || 'YouTube',
-          thumbnailUrl: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-          publishedAt: it.snippet?.publishedAt || '',
-          embedUrl: `https://www.youtube-nocookie.com/embed/${it.id!.videoId!}`,
-          watchUrl: `https://www.youtube.com/watch?v=${it.id!.videoId!}`,
-        }));
-      sendJson(res, 200, { query, videos }, origin);
-    } catch (err) {
-      console.error('YouTube search error:', err instanceof Error ? err.message : err);
-      sendJson(res, 502, {
-        error: 'YOUTUBE_UPSTREAM_ERROR',
-        message: 'Could not fetch videos from YouTube right now.',
-        youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
-      }, origin);
+
+    const cacheKey = `${query.toLowerCase()}|${lang}|${duration}|${sourceFilter}|${pageToken}|${maxResults}`;
+    const cached = videoCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      sendJson(res, 200, { ...(cached.payload as Record<string, unknown>), cached: true }, origin);
+      return;
     }
+
+    const videos: Array<Record<string, unknown>> = [];
+    let nextPageToken: string | undefined;
+    const errors: string[] = [];
+
+    if (hasYt && (sourceFilter === 'all' || sourceFilter === 'youtube')) {
+      try {
+        const ytUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+        ytUrl.searchParams.set('part', 'snippet');
+        ytUrl.searchParams.set('type', 'video');
+        ytUrl.searchParams.set('maxResults', String(maxResults));
+        ytUrl.searchParams.set('safeSearch', 'strict');
+        ytUrl.searchParams.set('q', query);
+        if (['short', 'medium', 'long'].includes(duration)) ytUrl.searchParams.set('videoDuration', duration);
+        if (pageToken) ytUrl.searchParams.set('pageToken', pageToken);
+        if (['en', 'hi', 'as'].includes(lang)) ytUrl.searchParams.set('relevanceLanguage', lang);
+        ytUrl.searchParams.set('key', YOUTUBE_API_KEY);
+
+        const ytRes = await fetch(ytUrl.toString());
+        if (!ytRes.ok) throw new Error(`YOUTUBE_HTTP_${ytRes.status}`);
+        const ytJson = (await ytRes.json()) as {
+          nextPageToken?: string;
+          items?: Array<{
+            id?: { videoId?: string };
+            snippet?: {
+              title?: string;
+              description?: string;
+              channelTitle?: string;
+              thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+              publishedAt?: string;
+            };
+          }>;
+        };
+        nextPageToken = ytJson.nextPageToken;
+        const baseItems = (ytJson.items || []).filter((it) => it.id?.videoId);
+        const ids = baseItems.map((it) => it.id!.videoId!).join(',');
+
+        const detailsMap = new Map<string, { duration: string; durationSeconds: number; isEmbeddable: boolean }>();
+        if (ids) {
+          const detailUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+          detailUrl.searchParams.set('part', 'contentDetails,status');
+          detailUrl.searchParams.set('id', ids);
+          detailUrl.searchParams.set('key', YOUTUBE_API_KEY);
+          const dRes = await fetch(detailUrl.toString());
+          if (dRes.ok) {
+            const dJson = (await dRes.json()) as {
+              items?: Array<{
+                id?: string;
+                contentDetails?: { duration?: string };
+                status?: { embeddable?: boolean };
+              }>;
+            };
+            for (const d of dJson.items || []) {
+              if (!d.id) continue;
+              const dur = formatIsoDuration(d.contentDetails?.duration);
+              detailsMap.set(d.id, {
+                duration: dur.text,
+                durationSeconds: dur.seconds,
+                isEmbeddable: d.status?.embeddable !== false,
+              });
+            }
+          }
+        }
+
+        for (const it of baseItems) {
+          const id = it.id!.videoId!;
+          const d = detailsMap.get(id);
+          videos.push({
+            id,
+            title: it.snippet?.title || 'Cooking Video',
+            channel: it.snippet?.channelTitle || 'YouTube',
+            thumbnailUrl: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+            publishedAt: it.snippet?.publishedAt || '',
+            duration: d?.duration || '',
+            durationSeconds: d?.durationSeconds || 0,
+            language: lang === 'all' ? 'en' : lang,
+            source: 'YouTube',
+            description: it.snippet?.description || '',
+            isEmbeddable: d ? d.isEmbeddable : true,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
+            watchUrl: `https://www.youtube.com/watch?v=${id}`,
+          });
+        }
+      } catch (err) {
+        console.error('YouTube search error:', err instanceof Error ? err.message : err);
+        errors.push('YouTube search failed.');
+      }
+    }
+
+    if (hasWeb && !pageToken && (sourceFilter === 'all' || sourceFilter === 'web')) {
+      try {
+        const braveUrl = new URL('https://api.search.brave.com/res/v1/videos/search');
+        braveUrl.searchParams.set('q', query);
+        braveUrl.searchParams.set('count', '8');
+        braveUrl.searchParams.set('safesearch', 'strict');
+        const bRes = await fetch(braveUrl.toString(), {
+          headers: { 'X-Subscription-Token': BRAVE_SEARCH_API_KEY, Accept: 'application/json' },
+        });
+        if (!bRes.ok) throw new Error(`BRAVE_HTTP_${bRes.status}`);
+        const bJson = (await bRes.json()) as {
+          results?: Array<{
+            url?: string;
+            title?: string;
+            description?: string;
+            age?: string;
+            meta_url?: { hostname?: string };
+            thumbnail?: { src?: string };
+            video?: { duration?: string; creator?: string; publisher?: string };
+          }>;
+        };
+        for (const r of bJson.results || []) {
+          if (!r.url) continue;
+          const isYt = /youtube\.com|youtu\.be/i.test(r.url);
+          if (sourceFilter === 'web' && isYt) continue;
+          videos.push({
+            id: `web-${crypto.createHash('sha1').update(r.url).digest('hex').slice(0, 12)}`,
+            title: r.title || 'Cooking Video',
+            channel: r.video?.creator || r.video?.publisher || r.meta_url?.hostname || 'Web',
+            thumbnailUrl: r.thumbnail?.src || '',
+            publishedAt: r.age || '',
+            duration: r.video?.duration || '',
+            durationSeconds: 0,
+            language: lang === 'all' ? 'en' : lang,
+            source: isYt ? 'YouTube' : 'Web',
+            description: r.description || '',
+            isEmbeddable: false,
+            watchUrl: r.url,
+          });
+        }
+      } catch (err) {
+        console.error('Brave video search error:', err instanceof Error ? err.message : err);
+        errors.push('Web video search failed.');
+      }
+    }
+
+    const payload = {
+      query,
+      videos,
+      nextPageToken,
+      youtubeConfigured: hasYt,
+      webVideoConfigured: hasWeb,
+      partialErrors: errors.length ? errors : undefined,
+      youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+    };
+
+    if (videos.length > 0) {
+      videoCache.set(cacheKey, { payload, expiresAt: Date.now() + VIDEO_CACHE_TTL_MS });
+      if (videoCache.size > 150) {
+        const firstKey = videoCache.keys().next().value;
+        if (firstKey) videoCache.delete(firstKey);
+      }
+    }
+
+    sendJson(res, videos.length === 0 && errors.length ? 502 : 200, payload, origin);
     return;
   }
 

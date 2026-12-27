@@ -23,6 +23,7 @@ import {
   X,
   Camera,
   UtensilsCrossed,
+  Video,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppRoute, Language } from '../../types';
@@ -56,6 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: 'Discover',
       items: [
         { id: 'home', label: t.nav.home, icon: <Home size={18} /> },
+        { id: 'video-finder', label: 'Video Finder', icon: <Video size={18} /> },
         { id: 'cook-with-ingredients', label: 'What Can I Cook?', icon: <UtensilsCrossed size={18} /> },
         { id: 'recipes', label: 'Discover', icon: <BookOpen size={18} /> },
         { id: 'ai-hub', label: 'AI Kitchen', icon: <Sparkles size={18} /> },
@@ -115,7 +117,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const active =
-                    route === item.id || (item.id === 'recipes' && route === 'recipe-detail');
+                    route === item.id ||
+                    (item.id === 'recipes' && route === 'recipe-detail') ||
+                    (item.id === 'video-finder' && route === 'video-detail');
                   return (
                     <button
                       key={item.id}

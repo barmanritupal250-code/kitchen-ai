@@ -7,6 +7,7 @@ import {
   ShoppingCart,
   Sparkles,
   UtensilsCrossed,
+  Video,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Badge } from '../ui/Shared';
@@ -16,12 +17,20 @@ export function AiKitchenHubView() {
 
   const tools = [
     {
-      id: 'cook-with-ingredients' as const,
-      title: 'What Can I Cook? + Videos',
-      desc: 'Select ingredients at home to see every dish you can cook and watch step-by-step videos in Hindi, English, or Assamese.',
-      icon: <UtensilsCrossed size={24} />,
-      color: 'from-rose-600 to-rose-800 text-white sm:col-span-2',
+      id: 'video-finder' as const,
+      title: 'AI Cooking Video Finder',
+      desc: 'Search any dish like Biryani, Momos, Chicken Curry, or Cake to discover real cooking tutorials with filters & embeds.',
+      icon: <Video size={24} />,
+      color: 'from-rose-600 to-rose-800 text-white',
       badge: 'New · Video Search',
+    },
+    {
+      id: 'cook-with-ingredients' as const,
+      title: "What's In My Kitchen?",
+      desc: 'Select ingredients across 11 categories to rank matching recipes, spot missing items, and watch cooking videos.',
+      icon: <UtensilsCrossed size={24} />,
+      color: 'from-forest-800 to-forest-950 text-cream-50',
+      badge: 'Ingredient Match',
     },
     {
       id: 'scanner' as const,

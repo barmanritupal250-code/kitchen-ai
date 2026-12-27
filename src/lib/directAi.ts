@@ -256,40 +256,130 @@ Return STRICT JSON:
   return Array.isArray(parsed.dishes) ? (parsed.dishes as DishIdeaItem[]) : [];
 }
 
-export async function directYoutubeSearch(query: string, lang: Language, maxResults = 12) {
+export interface DirectYoutubeVideoResult {
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+  duration: string;
+  durationSeconds: number;
+  language: string;
+  source: 'YouTube';
+  description: string;
+  isEmbeddable: boolean;
+  embedUrl: string;
+  watchUrl: string;
+}
+
+function parseIsoDuration(iso?: string): { text: string; seconds: number } {
+  if (!iso) return { text: '', seconds: 0 };
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(iso);
+  if (!m) return { text: '', seconds: 0 };
+  const h = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const sec = Number(m[3] || 0);
+  const seconds = h * 3600 + min * 60 + sec;
+  const text =
+    h > 0
+      ? `${h}:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+      : `${min}:${String(sec).padStart(2, '0')}`;
+  return { text, seconds };
+}
+
+export async function directYoutubeSearch(
+  query: string,
+  lang: string = 'en',
+  maxResults = 12,
+  options?: { duration?: 'any' | 'short' | 'medium' | 'long'; pageToken?: string },
+): Promise<{ videos: DirectYoutubeVideoResult[]; nextPageToken?: string }> {
   const { youtubeApiKey } = getLocalAiConfig();
   if (!youtubeApiKey) throw new Error('NO_YT_KEY');
   const ytUrl = new URL('https://www.googleapis.com/youtube/v3/search');
   ytUrl.searchParams.set('part', 'snippet');
   ytUrl.searchParams.set('type', 'video');
-  ytUrl.searchParams.set('maxResults', String(maxResults));
-  ytUrl.searchParams.set('videoEmbeddable', 'true');
+  ytUrl.searchParams.set('maxResults', String(Math.min(25, Math.max(1, maxResults))));
   ytUrl.searchParams.set('safeSearch', 'strict');
   ytUrl.searchParams.set('q', query);
-  if (['en', 'hi', 'as'].includes(lang)) ytUrl.searchParams.set('relevanceLanguage', lang);
+  if (options?.duration && options.duration !== 'any') {
+    ytUrl.searchParams.set('videoDuration', options.duration);
+  }
+  if (options?.pageToken) {
+    ytUrl.searchParams.set('pageToken', options.pageToken);
+  }
+  if (['en', 'hi', 'as'].includes(lang)) {
+    ytUrl.searchParams.set('relevanceLanguage', lang);
+  }
   ytUrl.searchParams.set('key', youtubeApiKey);
   const res = await fetch(ytUrl.toString());
   if (!res.ok) throw new Error(`YouTube API error (${res.status})`);
   const json = (await res.json()) as {
+    nextPageToken?: string;
     items?: Array<{
       id?: { videoId?: string };
       snippet?: {
         title?: string;
+        description?: string;
         channelTitle?: string;
         thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
         publishedAt?: string;
       };
     }>;
   };
-  return (json.items || [])
-    .filter((it) => it.id?.videoId)
-    .map((it) => ({
-      id: it.id!.videoId!,
+  const baseItems = (json.items || []).filter((it) => it.id?.videoId);
+  const ids = baseItems.map((it) => it.id!.videoId!).join(',');
+
+  // Fetch exact durations & embeddability flags
+  const detailsMap = new Map<string, { duration: string; durationSeconds: number; isEmbeddable: boolean }>();
+  if (ids) {
+    try {
+      const detailUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+      detailUrl.searchParams.set('part', 'contentDetails,status');
+      detailUrl.searchParams.set('id', ids);
+      detailUrl.searchParams.set('key', youtubeApiKey);
+      const dRes = await fetch(detailUrl.toString());
+      if (dRes.ok) {
+        const dJson = (await dRes.json()) as {
+          items?: Array<{
+            id?: string;
+            contentDetails?: { duration?: string };
+            status?: { embeddable?: boolean };
+          }>;
+        };
+        for (const d of dJson.items || []) {
+          if (!d.id) continue;
+          const parsed = parseIsoDuration(d.contentDetails?.duration);
+          detailsMap.set(d.id, {
+            duration: parsed.text,
+            durationSeconds: parsed.seconds,
+            isEmbeddable: d.status?.embeddable !== false,
+          });
+        }
+      }
+    } catch {
+      // Keep snippet results even if details lookup fails
+    }
+  }
+
+  const videos: DirectYoutubeVideoResult[] = baseItems.map((it) => {
+    const id = it.id!.videoId!;
+    const detail = detailsMap.get(id);
+    return {
+      id,
       title: it.snippet?.title || 'Cooking Video',
       channel: it.snippet?.channelTitle || 'YouTube',
       thumbnailUrl: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
       publishedAt: it.snippet?.publishedAt || '',
-      embedUrl: `https://www.youtube-nocookie.com/embed/${it.id!.videoId!}`,
-      watchUrl: `https://www.youtube.com/watch?v=${it.id!.videoId!}`,
-    }));
+      duration: detail?.duration || '',
+      durationSeconds: detail?.durationSeconds || 0,
+      language: lang === 'all' ? 'en' : lang,
+      source: 'YouTube',
+      description: it.snippet?.description || '',
+      isEmbeddable: detail ? detail.isEmbeddable : true,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
+      watchUrl: `https://www.youtube.com/watch?v=${id}`,
+    };
+  });
+
+  return { videos, nextPageToken: json.nextPageToken };
 }

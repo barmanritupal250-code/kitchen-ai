@@ -36,6 +36,7 @@ export function HomeView() {
     globalSearch,
     setGlobalSearch,
     setPendingScanIngredients,
+    openVideoSearch,
   } = useApp();
 
   const [mealFilter, setMealFilter] = useState<'All' | 'Breakfast' | 'Lunch' | 'Dinner'>('All');
@@ -133,43 +134,94 @@ export function HomeView() {
         </form>
       </div>
 
-      {/* FRONT-AND-CENTER: Ghar Ki Cheezon Se Khana + Cooking Videos */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-forest-800 via-forest-700 to-forest-950 p-5 text-cream-50 shadow-elevated ring-1 ring-saffron-400/40 sm:p-6">
-        <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_85%_20%,rgba(233,196,106,0.22),transparent_65%)]" />
-        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-              ★ Ghar Se Khana + Videos
+      {/* TWO PREMIUM FEATURE CARDS: A. What Do You Want To Cook?  |  B. What Ingredients Do You Have? */}
+      <section className="grid gap-4 md:grid-cols-2">
+        {/* Card A: What Do You Want To Cook? */}
+        <div className="group relative overflow-hidden rounded-3xl bg-forest-950 text-cream-50 shadow-elevated ring-1 ring-forest-700/60">
+          <img
+            src="/images/hyderabadi-biryani.jpg"
+            alt="What do you want to cook"
+            className="absolute inset-0 h-full w-full object-cover opacity-35 transition duration-500 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-950/80 to-forest-900/50" />
+          <div className="relative flex h-full flex-col justify-between p-5 sm:p-6 space-y-4">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                <Search size={11} /> AI Cooking Video Finder
+              </div>
+              <h2 className="font-display text-xl font-bold leading-snug sm:text-2xl">
+                What Do You Want To Cook?
+              </h2>
+              <p className="text-xs leading-relaxed text-cream-100/90">
+                Search any dish like Biryani, Momos, Chicken Curry, Paneer Masala, Chowmein, or Cake — find real cooking videos in Hindi, English &amp; Assamese.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {['Biryani', 'Momos', 'Paneer Masala', 'Chicken Curry', 'Chowmein', 'Cake'].map((dish) => (
+                  <button
+                    key={dish}
+                    onClick={() => openVideoSearch(dish)}
+                    className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-cream-50 backdrop-blur-sm transition hover:bg-rose-500"
+                  >
+                    {dish}
+                  </button>
+                ))}
+              </div>
             </div>
-            <h2 className="font-display text-xl font-bold leading-snug sm:text-2xl">
-              Ghar par jo cheezein hain select karein — Dekho kya kya ban sakta hai!
-            </h2>
-            <p className="text-xs text-forest-100/90">
-              Select ingredients available at home → Kitchen AI shows every dish &amp; cooking videos in Hindi, English &amp; Assamese.
-            </p>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {['Potato', 'Onion', 'Tomato', 'Egg', 'Paneer', 'Chicken Breast', 'Rohu Fish', 'Basmati Rice'].map((chip) => (
-                <button
-                  key={chip}
-                  onClick={() => {
-                    setPendingScanIngredients([chip]);
-                    navigate('cook-with-ingredients');
-                  }}
-                  className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-cream-50 backdrop-blur-sm transition hover:bg-saffron-400 hover:text-forest-950"
-                >
-                  + {chip}
-                </button>
-              ))}
+            <div>
+              <Button
+                variant="saffron"
+                className="w-full sm:w-auto shadow-soft"
+                onClick={() => navigate('video-finder')}
+              >
+                Find Cooking Videos <ArrowRight size={16} />
+              </Button>
             </div>
           </div>
-          <Button
-            variant="saffron"
-            size="lg"
-            className="shrink-0 shadow-elevated"
-            onClick={() => navigate('cook-with-ingredients')}
-          >
-            Select Ingredients &amp; Videos <ArrowRight size={17} />
-          </Button>
+        </div>
+
+        {/* Card B: What Ingredients Do You Have? */}
+        <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-forest-800 via-forest-700 to-forest-950 text-cream-50 shadow-elevated ring-1 ring-saffron-400/40">
+          <img
+            src="/images/hero-ingredients.jpg"
+            alt="What ingredients do you have"
+            className="absolute inset-0 h-full w-full object-cover opacity-30 transition duration-500 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-900/80 to-forest-800/55" />
+          <div className="relative flex h-full flex-col justify-between p-5 sm:p-6 space-y-4">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-saffron-400 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-forest-950">
+                <Package size={11} /> What&apos;s In My Kitchen?
+              </div>
+              <h2 className="font-display text-xl font-bold leading-snug sm:text-2xl">
+                What Ingredients Do You Have?
+              </h2>
+              <p className="text-xs leading-relaxed text-cream-100/90">
+                Pick ingredients from home across 11 categories — Kitchen AI ranks matching recipes, shows missing items &amp; finds real cooking videos.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {['Potato', 'Onion', 'Tomato', 'Egg', 'Paneer', 'Chicken Breast', 'Rohu Fish', 'Basmati Rice'].map((chip) => (
+                  <button
+                    key={chip}
+                    onClick={() => {
+                      setPendingScanIngredients([chip]);
+                      navigate('cook-with-ingredients');
+                    }}
+                    className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-cream-50 backdrop-blur-sm transition hover:bg-saffron-400 hover:text-forest-950"
+                  >
+                    + {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Button
+                className="w-full sm:w-auto bg-white text-forest-900 hover:bg-cream-100 shadow-soft"
+                onClick={() => navigate('cook-with-ingredients')}
+              >
+                Select Ingredients &amp; Cook <ArrowRight size={16} />
+              </Button>
+            </div>
+          </div>
         </div>
       </section>
 

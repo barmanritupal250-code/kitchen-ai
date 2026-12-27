@@ -6,6 +6,8 @@ import { ToastHost } from './components/ui/Shared';
 import { AuthView } from './components/views/AuthView';
 import { OnboardingView } from './components/views/OnboardingView';
 import { HomeView } from './components/views/HomeView';
+import { VideoFinderView } from './components/views/VideoFinderView';
+import { VideoDetailView } from './components/views/VideoDetailView';
 import { CookWithIngredientsView } from './components/views/CookWithIngredientsView';
 import { AiKitchenHubView } from './components/views/AiKitchenHubView';
 import { ScannerView } from './components/views/ScannerView';
@@ -56,6 +58,10 @@ function KitchenAppInner() {
     switch (route) {
       case 'home':
         return <HomeView />;
+      case 'video-finder':
+        return <VideoFinderView />;
+      case 'video-detail':
+        return <VideoDetailView />;
       case 'cook-with-ingredients':
         return <CookWithIngredientsView />;
       case 'ai-hub':

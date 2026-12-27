@@ -8,8 +8,10 @@ export type IngredientCategory =
   | 'Vegetables'
   | 'Fruits'
   | 'Grains'
+  | 'Pulses'
   | 'Spices'
   | 'Dairy'
+  | 'Eggs'
   | 'Meat'
   | 'Seafood'
   | 'Bakery'
@@ -17,6 +19,8 @@ export type IngredientCategory =
 
 export type AppRoute =
   | 'home'
+  | 'video-finder'
+  | 'video-detail'
   | 'cook-with-ingredients'
   | 'ai-hub'
   | 'scanner'
@@ -249,3 +253,56 @@ export interface ShoppingHistoryEntry {
   completedAt: string;
   items: string[];
 }
+
+export type VideoLanguageFilter = 'all' | 'hi' | 'en' | 'as' | 'other';
+export type VideoDurationFilter = 'any' | 'short' | 'medium' | 'long';
+export type VideoSourceFilter = 'all' | 'youtube' | 'web';
+
+export interface CookingVideo {
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+  duration?: string;
+  durationSeconds?: number;
+  language?: string;
+  source: 'YouTube' | 'Web' | 'Other';
+  description?: string;
+  isEmbeddable?: boolean;
+  embedUrl?: string;
+  watchUrl: string;
+  relatedRecipeId?: string;
+  watchedAt?: string;
+}
+
+export interface VideoSearchHistoryItem {
+  id: string;
+  query: string;
+  language: VideoLanguageFilter;
+  sourceFilter: VideoSourceFilter;
+  resultCount: number;
+  searchedAt: string;
+}
+
+export interface SelectedIngredientEntry {
+  name: string;
+  quantity?: string;
+  unit?: string;
+  category?: IngredientCategory;
+}
+
+export interface IngredientSelectionPreset {
+  id: string;
+  label: string;
+  items: SelectedIngredientEntry[];
+  createdAt: string;
+}
+
+export interface VideoPreferences {
+  preferredLanguage: VideoLanguageFilter;
+  preferredDuration: VideoDurationFilter;
+  beginnerFriendlyOnly: boolean;
+  quickCookingOnly: boolean;
+}
+
