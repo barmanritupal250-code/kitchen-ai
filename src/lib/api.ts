@@ -4,8 +4,10 @@ import {
   directGeminiChat,
   directGeminiRecipe,
   directGeminiScan,
+  directYoutubeSearch,
   getLocalAiConfig,
   hasPersonalGeminiKey,
+  hasPersonalYoutubeKey,
 } from './directAi';
 
 const ENV_API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
@@ -272,45 +274,79 @@ export function buildYouTubeSearchUrl(query: string, lang: Language = 'en'): str
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(full)}`;
 }
 
+export function buildInternetVideoLinks(query: string, lang: Language = 'en') {
+  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+  const cleaned = query.trim();
+  const full = cleaned.toLowerCase().includes('recipe') ? cleaned : `${cleaned} ${suffix}`;
+  return {
+    youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(full)}`,
+    shorts: `https://www.youtube.com/results?search_query=${encodeURIComponent(full + ' shorts')}`,
+    googleVideos: `https://www.google.com/search?tbm=vid&q=${encodeURIComponent(full)}`,
+    instagram: `https://www.google.com/search?q=${encodeURIComponent(`site:instagram.com/reel ${full}`)}`,
+    facebook: `https://www.google.com/search?q=${encodeURIComponent(`site:facebook.com/watch ${full}`)}`,
+  };
+}
+
 export async function searchCookingVideosApi(
   query: string,
   lang: Language = 'en',
 ): Promise<{ videos?: CookingVideoItem[]; youtubeSearchUrl: string; error?: ApiError }> {
   const youtubeSearchUrl = buildYouTubeSearchUrl(query, lang);
+  const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
+  const fullQuery = query.toLowerCase().includes('recipe') ? query : `${query} ${suffix}`;
   const base = getActiveApiBase();
-  if (!base) {
-    return {
-      youtubeSearchUrl,
-      error: {
-        code: 'OFFLINE_MODE',
-        message: 'Opening real YouTube video results — tap "Open All on YouTube" or any dish card below.',
-      },
-    };
+
+  if (base) {
+    try {
+      const res = await fetch(
+        `${base}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
+      );
+      const json = await res.json();
+      if (res.ok && Array.isArray(json.videos)) {
+        return { videos: json.videos, youtubeSearchUrl };
+      }
+      if (!hasPersonalYoutubeKey()) {
+        return {
+          youtubeSearchUrl: json.youtubeSearchUrl || youtubeSearchUrl,
+          error: {
+            code: json.error || 'OFFLINE_MODE',
+            message: 'Tap any platform below (YouTube, Shorts, Google Videos, Instagram Reels, Facebook) to watch real cooking videos!',
+          },
+        };
+      }
+    } catch {
+      if (!hasPersonalYoutubeKey()) {
+        return {
+          youtubeSearchUrl,
+          error: {
+            code: 'OFFLINE_MODE',
+            message: 'Tap any platform below to watch real videos across the internet, or add a free YouTube API key in Settings → AI Connection for in-app playback.',
+          },
+        };
+      }
+    }
   }
-  try {
-    const suffix = lang === 'hi' ? 'recipe in hindi' : lang === 'as' ? 'recipe assamese' : 'recipe';
-    const fullQuery = query.toLowerCase().includes('recipe') ? query : `${query} ${suffix}`;
-    const res = await fetch(
-      `${base}/api/videos/search?q=${encodeURIComponent(fullQuery)}&lang=${encodeURIComponent(lang)}`,
-    );
-    const json = await res.json();
-    if (!res.ok) {
+
+  if (hasPersonalYoutubeKey()) {
+    try {
+      const videos = await directYoutubeSearch(fullQuery, lang, 12);
+      return { videos, youtubeSearchUrl };
+    } catch (err) {
       return {
-        youtubeSearchUrl: json.youtubeSearchUrl || youtubeSearchUrl,
+        youtubeSearchUrl,
         error: {
-          code: json.error || 'VIDEO_SEARCH_UNAVAILABLE',
-          message: json.message || 'Tap "Open All on YouTube" to watch step-by-step videos.',
+          code: 'YOUTUBE_ERROR',
+          message: err instanceof Error ? err.message : 'YouTube API request failed.',
         },
       };
     }
-    return { videos: Array.isArray(json.videos) ? json.videos : [], youtubeSearchUrl };
-  } catch {
-    return {
-      youtubeSearchUrl,
-      error: {
-        code: 'OFFLINE_MODE',
-        message: 'Tap "Open All on YouTube" or any dish card below to watch real cooking videos.',
-      },
-    };
   }
+
+  return {
+    youtubeSearchUrl,
+    error: {
+      code: 'OFFLINE_MODE',
+      message: 'Tap any platform below (YouTube, Shorts, Google Videos, Instagram Reels, Facebook) to search the whole internet — or add a YouTube Data API key in Settings → AI Connection for in-app video playback!',
+    },
+  };
 }

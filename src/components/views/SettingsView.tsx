@@ -75,6 +75,7 @@ export function SettingsView() {
   const initialAi = getLocalAiConfig();
   const [geminiKey, setGeminiKey] = useState(initialAi.geminiApiKey);
   const [geminiModel, setGeminiModel] = useState(initialAi.geminiModel);
+  const [youtubeKey, setYoutubeKey] = useState(initialAi.youtubeApiKey);
   const [serverUrl, setServerUrl] = useState(initialAi.serverUrl);
   const [testingAi, setTestingAi] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -232,6 +233,19 @@ export function SettingsView() {
                 </select>
               </div>
               <div>
+                <label htmlFor="ai-youtube-key" className="text-xs font-semibold">
+                  Personal YouTube Data API v3 Key (optional — for in-app video playback)
+                </label>
+                <input
+                  id="ai-youtube-key"
+                  type="password"
+                  value={youtubeKey}
+                  onChange={(e) => setYoutubeKey(e.target.value)}
+                  placeholder="AIza... (enables embedded YouTube videos right inside app)"
+                  className="mt-1 w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm dark:border-forest-700 dark:bg-forest-950"
+                />
+              </div>
+              <div>
                 <label htmlFor="ai-server-url" className="text-xs font-semibold">
                   Or Backend Server URL (for production hosting)
                 </label>
@@ -252,9 +266,9 @@ export function SettingsView() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button
                   onClick={async () => {
-                    saveLocalAiConfig({ geminiApiKey: geminiKey, geminiModel, serverUrl });
+                    saveLocalAiConfig({ geminiApiKey: geminiKey, geminiModel, youtubeApiKey: youtubeKey, serverUrl });
                     await refreshApiHealth();
-                    notify('AI settings saved! All AI screens are updated.', 'success');
+                    notify('AI & Video settings saved! All screens updated.', 'success');
                   }}
                 >
                   Save &amp; Activate
@@ -272,14 +286,15 @@ export function SettingsView() {
                 >
                   {testingAi ? 'Testing...' : 'Test Gemini Key'}
                 </Button>
-                {(geminiKey || serverUrl) && (
+                {(geminiKey || youtubeKey || serverUrl) && (
                   <Button
                     variant="ghost"
                     onClick={async () => {
                       setGeminiKey('');
+                      setYoutubeKey('');
                       setServerUrl('');
                       setTestResult(null);
-                      saveLocalAiConfig({ geminiApiKey: '', serverUrl: '' });
+                      saveLocalAiConfig({ geminiApiKey: '', youtubeApiKey: '', serverUrl: '' });
                       await refreshApiHealth();
                       notify('Cleared AI credentials — switched to Offline Helper.', 'info');
                     }}
@@ -484,7 +499,7 @@ export function SettingsView() {
         return (
           <div className="space-y-3 text-sm leading-relaxed">
             <h2 className="font-display text-2xl font-bold">About Kitchen AI</h2>
-            <p><strong>Kitchen AI v1.5.0</strong> — Your Smart Kitchen Assistant.</p>
+            <p><strong>Kitchen AI v1.6.0</strong> — Your Smart Kitchen Assistant.</p>
             <p>Built with React, TypeScript, Tailwind CSS, Supabase PostgreSQL (RLS), Capacitor Android, PWA Service Worker, and server-side Gemini/OpenAI integration.</p>
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge tone="green">English · हिन्दी · অসমীয়া</Badge>

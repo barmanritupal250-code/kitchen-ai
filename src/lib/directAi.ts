@@ -7,12 +7,14 @@ export interface LocalAiConfig {
   serverUrl: string;
   geminiApiKey: string;
   geminiModel: string;
+  youtubeApiKey: string;
 }
 
 const DEFAULT_CONFIG: LocalAiConfig = {
   serverUrl: '',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  youtubeApiKey: '',
 };
 
 export function getLocalAiConfig(): LocalAiConfig {
@@ -21,6 +23,7 @@ export function getLocalAiConfig(): LocalAiConfig {
     serverUrl: (saved.serverUrl || '').trim().replace(/\/$/, ''),
     geminiApiKey: (saved.geminiApiKey || '').trim(),
     geminiModel: (saved.geminiModel || DEFAULT_CONFIG.geminiModel).trim(),
+    youtubeApiKey: (saved.youtubeApiKey || '').trim(),
   };
 }
 
@@ -28,12 +31,18 @@ export function saveLocalAiConfig(cfg: Partial<LocalAiConfig>): LocalAiConfig {
   const next = { ...getLocalAiConfig(), ...cfg };
   next.serverUrl = next.serverUrl.trim().replace(/\/$/, '');
   next.geminiApiKey = next.geminiApiKey.trim();
+  next.youtubeApiKey = next.youtubeApiKey.trim();
   saveLocal(KEY_STORAGE, next);
   return next;
 }
 
 export function hasPersonalGeminiKey(): boolean {
   const key = getLocalAiConfig().geminiApiKey;
+  return Boolean(key && key.length > 12);
+}
+
+export function hasPersonalYoutubeKey(): boolean {
+  const key = getLocalAiConfig().youtubeApiKey;
   return Boolean(key && key.length > 12);
 }
 
@@ -225,4 +234,62 @@ User kitchen context: ${params.context}`;
     .map((m) => `${m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content.slice(0, 1000)}`)
     .join('\n');
   return callDirectGemini([{ text: `${system}\n\n${convo}\n\nAssistant:` }], false);
+}
+
+export interface DishIdeaItem {
+  title: string;
+  subtitle: string;
+  cuisine: string;
+  timeMin: number;
+}
+
+export async function directGeminiDishIdeas(ingredients: string[], lang: Language): Promise<DishIdeaItem[]> {
+  const langLabel = lang === 'hi' ? 'Hindi or Hinglish' : lang === 'as' ? 'Assamese' : 'English';
+  const prompt = `A home cook in India has these exact ingredients at home: ${ingredients.join(', ')}.
+List 8 practical, real, delicious dishes they can make using these ingredients (assume basic pantry salt, oil, water, common spices).
+Write short titles and 1-line descriptions in ${langLabel}.
+Return STRICT JSON:
+{ "dishes": [{ "title": "string", "subtitle": "string", "cuisine": "string", "timeMin": number }] }`;
+
+  const raw = await callDirectGemini([{ text: prompt }], true);
+  const parsed = extractJson(raw);
+  return Array.isArray(parsed.dishes) ? (parsed.dishes as DishIdeaItem[]) : [];
+}
+
+export async function directYoutubeSearch(query: string, lang: Language, maxResults = 12) {
+  const { youtubeApiKey } = getLocalAiConfig();
+  if (!youtubeApiKey) throw new Error('NO_YT_KEY');
+  const ytUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+  ytUrl.searchParams.set('part', 'snippet');
+  ytUrl.searchParams.set('type', 'video');
+  ytUrl.searchParams.set('maxResults', String(maxResults));
+  ytUrl.searchParams.set('videoEmbeddable', 'true');
+  ytUrl.searchParams.set('safeSearch', 'strict');
+  ytUrl.searchParams.set('q', query);
+  if (['en', 'hi', 'as'].includes(lang)) ytUrl.searchParams.set('relevanceLanguage', lang);
+  ytUrl.searchParams.set('key', youtubeApiKey);
+  const res = await fetch(ytUrl.toString());
+  if (!res.ok) throw new Error(`YouTube API error (${res.status})`);
+  const json = (await res.json()) as {
+    items?: Array<{
+      id?: { videoId?: string };
+      snippet?: {
+        title?: string;
+        channelTitle?: string;
+        thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+        publishedAt?: string;
+      };
+    }>;
+  };
+  return (json.items || [])
+    .filter((it) => it.id?.videoId)
+    .map((it) => ({
+      id: it.id!.videoId!,
+      title: it.snippet?.title || 'Cooking Video',
+      channel: it.snippet?.channelTitle || 'YouTube',
+      thumbnailUrl: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+      publishedAt: it.snippet?.publishedAt || '',
+      embedUrl: `https://www.youtube-nocookie.com/embed/${it.id!.videoId!}`,
+      watchUrl: `https://www.youtube.com/watch?v=${it.id!.videoId!}`,
+    }));
 }
