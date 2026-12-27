@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   Lock,
   Mail,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   User,
@@ -44,6 +45,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
   const [rememberMe, setRememberMe] = useState(true);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [showCloudSetup, setShowCloudSetup] = useState(false);
   const [legalDialog, setLegalDialog] = useState<'terms' | 'privacy' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -293,7 +295,9 @@ export function AuthView({ onDone }: { onDone: () => void }) {
     }
   };
 
-  const socialButtons = (
+  const hasAnySocialAuth = isGoogleAuthEnabled || isFacebookAuthEnabled || isPhoneAuthEnabled;
+
+  const socialButtons = hasAnySocialAuth ? (
     <div className="space-y-2.5">
       <div className="relative my-1 flex items-center justify-center">
         <div className="w-full border-t border-cream-300 dark:border-forest-800" />
@@ -302,43 +306,51 @@ export function AuthView({ onDone }: { onDone: () => void }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      {(isGoogleAuthEnabled || isFacebookAuthEnabled) && (
+        <div className={`grid gap-2.5 ${isGoogleAuthEnabled && isFacebookAuthEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {isGoogleAuthEnabled && (
+            <button
+              type="button"
+              onClick={handleGoogle}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-xs font-semibold text-forest-950 shadow-sm transition hover:bg-cream-50 disabled:opacity-50 dark:border-forest-700 dark:bg-forest-900 dark:text-cream-100 dark:hover:bg-forest-800"
+            >
+              <GoogleIcon />
+              Google
+            </button>
+          )}
+
+          {isFacebookAuthEnabled && (
+            <button
+              type="button"
+              onClick={handleFacebook}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#1877F2]/30 bg-[#1877F2] px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#166FE5] disabled:opacity-50"
+            >
+              <FacebookIcon />
+              Facebook
+            </button>
+          )}
+        </div>
+      )}
+
+      {isPhoneAuthEnabled && (
         <button
           type="button"
-          onClick={handleGoogle}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-xs font-semibold text-forest-950 shadow-sm transition hover:bg-cream-50 disabled:opacity-50 dark:border-forest-700 dark:bg-forest-900 dark:text-cream-100 dark:hover:bg-forest-800"
+          onClick={() => {
+            clearFeedback();
+            setOtpSent(false);
+            setOtpCode('');
+            setScreen('phone-login');
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-forest-300 bg-forest-50/70 px-3 py-2.5 text-xs font-semibold text-forest-900 transition hover:bg-forest-100 dark:border-forest-700 dark:bg-forest-900/70 dark:text-cream-100 dark:hover:bg-forest-800"
         >
-          <GoogleIcon />
-          Google
+          <Smartphone size={15} className="text-forest-700 dark:text-saffron-400" />
+          Continue with Mobile Number (OTP)
         </button>
-
-        <button
-          type="button"
-          onClick={handleFacebook}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#1877F2]/30 bg-[#1877F2] px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#166FE5] disabled:opacity-50"
-        >
-          <FacebookIcon />
-          Facebook
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {
-          clearFeedback();
-          setOtpSent(false);
-          setOtpCode('');
-          setScreen('phone-login');
-        }}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-forest-300 bg-forest-50/70 px-3 py-2.5 text-xs font-semibold text-forest-900 transition hover:bg-forest-100 dark:border-forest-700 dark:bg-forest-900/70 dark:text-cream-100 dark:hover:bg-forest-800"
-      >
-        <Smartphone size={15} className="text-forest-700 dark:text-saffron-400" />
-        Continue with Mobile Number (OTP)
-      </button>
+      )}
     </div>
-  );
+  ) : null;
 
   return (
     <div className="min-h-screen bg-cream-100 dark:bg-forest-950 grid lg:grid-cols-2">
@@ -355,7 +367,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
         </div>
         <div className="relative max-w-md space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-saffron-400 backdrop-blur">
-            <Sparkles size={13} /> Commercial-Grade Culinary Platform
+            <Sparkles size={13} /> Smart AI Cooking Assistant
           </div>
           <h1 className="font-display text-4xl font-bold leading-tight">
             Cook smarter with what’s already in your kitchen.
@@ -368,7 +380,7 @@ export function AuthView({ onDone }: { onDone: () => void }) {
         <div className="relative flex items-center gap-6 text-xs text-forest-200">
           <span>English · हिन्दी · অসমীয়া</span>
           <span>Offline-Friendly Pantry</span>
-          <span>Supabase RLS Ready</span>
+          <span>No Login Required</span>
         </div>
       </div>
 
@@ -378,19 +390,6 @@ export function AuthView({ onDone }: { onDone: () => void }) {
           <div className="mb-5 flex justify-center lg:hidden">
             <KitchenLogo size={44} showText />
           </div>
-
-          {!isSupabaseConfigured && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
-              <div>
-                <div className="font-semibold">Cloud Auth Not Connected in This Build</div>
-                <p className="mt-0.5 leading-relaxed opacity-90">
-                  Real <strong>Google, Facebook &amp; Mobile OTP</strong> login need Supabase keys in the build.
-                  We never fake login — tap <strong>Get Started (Local Mode)</strong> below to use the full app right now.
-                </p>
-              </div>
-            </div>
-          )}
 
           <div className="kitchen-card p-6 sm:p-8">
             {screen === 'welcome' && (
@@ -406,31 +405,85 @@ export function AuthView({ onDone }: { onDone: () => void }) {
 
                 {error && <div className="rounded-xl bg-red-50 p-3 text-left text-xs leading-relaxed text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</div>}
 
-                <div className="overflow-hidden rounded-2xl h-36 lg:hidden">
+                <div className="overflow-hidden rounded-2xl h-40 lg:hidden">
                   <img src="/images/hero-ingredients.jpg" alt="Kitchen ingredients" className="h-full w-full object-cover" />
                 </div>
 
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={() => {
-                    enterLocalMode(fullName || 'Home Chef');
-                    onDone();
-                  }}
-                >
-                  Get Started (Local Mode) <ArrowRight size={18} />
-                </Button>
+                {!isSupabaseConfigured ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      enterLocalMode(fullName.trim() || 'Home Chef');
+                      onDone();
+                    }}
+                    className="space-y-3 text-left"
+                  >
+                    <InputField
+                      icon={<User size={16} />}
+                      type="text"
+                      placeholder="Your name (optional, e.g. Ritupal)"
+                      value={fullName}
+                      onChange={setFullName}
+                      label="What should we call you?"
+                    />
+                    <Button type="submit" className="w-full" size="lg">
+                      Start Cooking <ArrowRight size={18} />
+                    </Button>
+                    <div className="flex items-start gap-2 rounded-xl bg-forest-50 p-3 text-[11px] leading-relaxed text-forest-800 dark:bg-forest-900/60 dark:text-forest-200">
+                      <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>
+                        <strong>No login needed!</strong> All recipes, cooking videos, kitchen inventory, meal plans, and shopping lists work right away and save safely on your phone.
+                      </span>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Button variant="secondary" onClick={() => { clearFeedback(); setScreen('login'); }}>
-                    Email Login
-                  </Button>
-                  <Button variant="outline" onClick={() => { clearFeedback(); setScreen('signup'); }}>
-                    Sign Up
-                  </Button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowCloudSetup((v) => !v)}
+                      className="flex w-full items-center justify-center gap-1 pt-1 text-[11px] font-semibold text-forest-600/80 hover:text-forest-900 dark:text-forest-300/80 dark:hover:text-cream-50"
+                    >
+                      Optional: Cloud Sync Login (Email / Google / Facebook / OTP)
+                      <ChevronDown size={13} className={`transition-transform ${showCloudSetup ? 'rotate-180' : ''}`} />
+                    </button>
 
-                {socialButtons}
+                    {showCloudSetup && (
+                      <div className="rounded-xl border border-cream-200 bg-cream-50 p-3 text-[11px] leading-relaxed text-forest-700 dark:border-forest-800 dark:bg-forest-950/60 dark:text-cream-200/80 space-y-1.5">
+                        <div className="font-semibold text-forest-950 dark:text-cream-50">
+                          Developer Setup for Real Cloud Accounts
+                        </div>
+                        <p>
+                          Cloud sign-in is disabled in this APK because no backend auth project is connected yet (we never simulate login or OTPs).
+                        </p>
+                        <p>
+                          To enable Email, Google, Facebook &amp; SMS OTP, configure a free Supabase project and add <code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_ANON_KEY</code>, and provider flags before building.
+                        </p>
+                      </div>
+                    )}
+                  </form>
+                ) : (
+                  <>
+                    <Button
+                      className="w-full"
+                      size="lg"
+                      onClick={() => {
+                        enterLocalMode(fullName || 'Home Chef');
+                        onDone();
+                      }}
+                    >
+                      Get Started (Local Mode) <ArrowRight size={18} />
+                    </Button>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button variant="secondary" onClick={() => { clearFeedback(); setScreen('login'); }}>
+                        Email Login
+                      </Button>
+                      <Button variant="outline" onClick={() => { clearFeedback(); setScreen('signup'); }}>
+                        Sign Up
+                      </Button>
+                    </div>
+
+                    {socialButtons}
+                  </>
+                )}
 
                 <p className="pt-1 text-[11px] text-forest-600/70 dark:text-forest-300/70">
                   By continuing you agree to our{' '}
