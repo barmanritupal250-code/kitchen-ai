@@ -533,8 +533,8 @@ export function CookWithIngredientsView() {
           />
           <input
             type="number"
-            min="0.1"
-            step="0.5"
+            min="0.01"
+            step="any"
             value={customQty}
             onChange={(e) => setCustomQty(e.target.value)}
             placeholder="Qty"

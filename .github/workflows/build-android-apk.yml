@@ -56,24 +56,31 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk KitchenAI-v1.6.0.apk
+        id: apk_meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          FILE="KitchenAI-v${VER}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$FILE"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KitchenAI-APK
-          path: KitchenAI-v1.6.0.apk
+          path: ${{ steps.apk_meta.outputs.file }}
 
       - name: Publish Release APK (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: KitchenAI-v1.6.0.apk
+          files: ${{ steps.apk_meta.outputs.file }}
           generate_release_notes: true
-          name: Kitchen AI v1.6.0
+          name: Kitchen AI v${{ steps.apk_meta.outputs.version }}
           body: |
-            ## Kitchen AI v1.6.0 — Android APK
-            Download **KitchenAI-v1.6.0.apk** below (`versionCode 6`).
-            - **Whole-Internet Cooking Video Finder:** Search real videos for your exact selected home ingredients across **YouTube, YouTube Shorts, Google Videos, Instagram Reels & Facebook Videos**
-            - **Hindi/Hinglish Ingredient Aliases:** Search `Aloo`/`Potato`, `Anda`/`Egg`, `Palak`/`Spinach`, `Bhindi`, `Gobhi`, `Machli`/`Fish`, `Chawal`/`Rice`, `Dal`, `Maggi` & more
-            - **26+ Everyday Indian & Assamese Dishes** + optional **in-app YouTube embedded video playback** (paste a YouTube Data API v3 key in **Settings → AI Connection**) + **Gemini 8-dish finder**
+            ## Kitchen AI v${{ steps.apk_meta.outputs.version }} — Android APK
+            Download **${{ steps.apk_meta.outputs.file }}** below.
+            - **Home Feature Cards:** Two premium cards — **What Do You Want To Cook?** (Video Finder) & **What Ingredients Do You Have?** (11-category kitchen matcher)
+            - **AI Cooking Video Finder & Video Detail:** Dedicated search page with tabs (`All Videos`, `YouTube`, `Other Websites`), language/duration/style filters, official embed player with non-embeddable fallback, Saved Videos & Recently Watched history
+            - **What's In My Kitchen?:** All 11 categories (Vegetables, Fruits, Rice & Grains, Pulses, Spices, Dairy, Eggs, Meat, Seafood, Bakery, Other), quantities, Save to Inventory, saved baskets, honest essential-vs-missing recipe ranking, and Smart AI recommendation filters
+            - **Backend Video API + Migration 003:** Upgraded `/api/videos/search` with YouTube durations/embeddability, optional Brave Web Video Search, TTL caching, pagination, and 5 new RLS-protected Supabase tables

@@ -499,7 +499,7 @@ export function SettingsView() {
         return (
           <div className="space-y-3 text-sm leading-relaxed">
             <h2 className="font-display text-2xl font-bold">About Kitchen AI</h2>
-            <p><strong>Kitchen AI v1.7.0</strong> — Your Smart Kitchen Assistant.</p>
+            <p><strong>Kitchen AI v1.7.1</strong> — Your Smart Kitchen Assistant.</p>
             <p>Built with React, TypeScript, Tailwind CSS, Supabase PostgreSQL (RLS), Capacitor Android, PWA Service Worker, and server-side Gemini/OpenAI integration.</p>
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge tone="green">English · हिन्दी · অসমীয়া</Badge>
@@ -582,7 +582,7 @@ export function SettingsView() {
         </div>
 
         {/* Active Setting Sub-Page */}
-        <div className={`kitchen-card p-6 md:col-span-7 lg:col-span-8 ${mobileShowDetail ? 'block' : 'hidden md:block'}`}>
+        <div className={`kitchen-card p-6 md:col-span-7 lg:col-span-8 md:sticky md:top-20 md:self-start ${mobileShowDetail ? 'block' : 'hidden md:block'}`}>
           <button
             onClick={() => setMobileShowDetail(false)}
             className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-forest-700 md:hidden dark:text-saffron-400"

@@ -139,7 +139,7 @@ export function HomeView() {
         {/* Card A: What Do You Want To Cook? */}
         <div className="group relative overflow-hidden rounded-3xl bg-forest-950 text-cream-50 shadow-elevated ring-1 ring-forest-700/60">
           <img
-            src="/images/hyderabadi-biryani.jpg"
+            src="/images/biryani.jpg"
             alt="What do you want to cook"
             className="absolute inset-0 h-full w-full object-cover opacity-35 transition duration-500 group-hover:scale-105"
           />
